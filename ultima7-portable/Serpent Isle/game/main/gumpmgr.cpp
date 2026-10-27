@@ -51,6 +51,7 @@
 #include "collide.h"
 #include "u7map.h"
 #include "vstring.h"
+#include "hackinfo.h"
 
 #define TYPE(p) ((p)->typeFrame & 0x3ff)
 #define FRAME(p) (((p)->typeFrame & 0x7c00) >> 10)
@@ -567,7 +568,14 @@ void ShowItemNameCaption(objref obj, MouseState *state)
 			quantity = (uint8_t)Item_getQuantity(&obj);
 		else
 			quantity = 0;
-		ProduceItemDisplayName(name, &objref(obj.off), quantity);
+		switch (HackItemLabel(obj, name, 1, x, y)) {
+		case HACK_LABEL_NONE:
+			RedrawDialogs();
+			return;
+		case HACK_LABEL_NAME:
+			ProduceItemDisplayName(name, &objref(obj.off), quantity);
+			break;
+		}
 		width = YellowTextPrinter.textWidth(name);
 		height = YellowTextPrinter.charHeight(name[0]);
 		if (x + width > 319)

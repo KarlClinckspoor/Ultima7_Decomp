@@ -41,9 +41,9 @@ const hack_info hack_table[] = {
 		"In key-mouse mode (Space in a dialog), Space stops it again and Esc stops it and "
 		"closes the inventories.",
 		HACK_KIND_CONTROLS},
-	{HACK_ITEM_INFO, "item-info", "Item info clicks", "Shift/Ctrl/Alt+click: weight, volume",
-		"Shift+click an item to see its weight, Ctrl+click its volume, Alt+click a container "
-		"to see the first thing in it.",
+	{HACK_ITEM_INFO, "item-info", "Item info clicks", "Shift/Ctrl/Alt+click: weight, bulk, inside",
+		"Shift+click an item for its weight, Ctrl+click for its bulk and the room it has, both "
+		"with its contents'. Alt+click shows the first thing inside it.",
 		HACK_KIND_CONTROLS},
 	{HACK_FLEXIBLE_BAGS, "flexible-bags", "Flexible bags", "bags take the room of their contents",
 		"A bag or backpack takes up only as much room as what is in it, so one fits inside "
