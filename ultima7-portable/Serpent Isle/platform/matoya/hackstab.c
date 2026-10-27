@@ -10,16 +10,19 @@ const hack_info hack_table[] = {
 		"button. Press it again to walk, run, sprint, then stop; any move or click stops it.",
 		HACK_KIND_CONTROLS},
 	{HACK_TARGET_KEYS, "target-keys", "Target keys", "while targeting: t r g a cycle",
-		"While targeting with the crosshairs (t): t cycles people, r usable items, g items to "
-		"take, a everything; Enter acts on it, Esc cancels.",
+		"While picking with the crosshairs (t, or a spell's target): t r g a cycle people, "
+		"usable things, things to take or all (Shift: back); Enter talks, uses, takes or "
+		"attacks; Fn has that member do it; Esc cancels.",
 		HACK_KIND_CONTROLS},
 	{HACK_PARTY_KEYS, "party-keys", "Party keys", "F1-F8 pick a party member",
-		"F1-F8: the Nth party member wherever one is asked for (to target, give to, talk "
-		"to); otherwise opens them. Shift+Fn their pack, Alt+Fn their stats. Cheat keys win.",
+		"F1-F8 open the Nth party member, Shift+Fn their backpack, Alt+Fn their stats; when "
+		"a target is asked for, Fn picks them, and while dragging, gives them the item. "
+		"With the cheat keys on, F1-F8 alone stay cheats.",
 		HACK_KIND_CONTROLS},
 	{HACK_CAST_BY_KEY, "cast-by-key", "Cast by key", "/ then rune letters and Enter",
-		"/ starts a spell; type its runes' letters (Backspace removes one), Enter casts it from "
-		"a spellbook the party carries. Shift-click a spellbook to see each spell's runes.",
+		"/ starts a spell: type its runes' letters (F: Frio), Backspace takes one off, Enter (or a "
+		"pause) casts it from a party spellbook, Esc gives up. Hold Shift over a spellbook "
+		"to see each spell's runes.",
 		HACK_KIND_CONTROLS},
 	{HACK_ITEM_KEYS, "item-keys", "Item keys", "k f m b p w x g j use items",
 		"k unlocks with the right key, f feeds, m the map, b spellbook, p lockpicks, w watch, "
