@@ -14,6 +14,7 @@
 #include "mouse.h"
 #include "systimer.h"
 #include "u7event.h"
+#include "hackparty.h"
 #include "u7ibuf.h"
 #include "combat.h"
 
@@ -252,6 +253,9 @@ MouseState *PollKeyboardMouse(void)
 		return MouseEventQueue;
 	}
 	key = PollKey(1);
+	/* port only: keys that pick by keyboard (party-keys, target-keys) are not for the pointer */
+	if (HackTakePickingKey(key))
+		key = 0;
 	switch (key) {
 	case '8':
 	case KEY_UP:
