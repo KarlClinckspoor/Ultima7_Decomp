@@ -24,6 +24,7 @@
 #include "party.h"
 #include "mapview.h"
 #include "tools.h"
+#include "hackmaps.h"
 
 extern objref AvatarRef;
 
@@ -82,6 +83,8 @@ void DrawWorldMap(int16_t map, int16_t *shape)
 		y = Item_getY(AvatarRef).value / 16 + 10;
 		break;
 	}
+	if (map == 2)       /* the Dark Path */
+		HackLabelDarkPathMap();
 	none = 0;
 	if (map == 0 || (CountHeldItems(1, none, 650, 255, 255) && CeilingZ == 15 && map == 1)) { /* sextant */
 		DrawLine(&Viewport, x, y - 2, x, y + 2, 4);
