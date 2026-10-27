@@ -34,7 +34,8 @@ const hack_info hack_table[] = {
 		"inventory or stats; save slots by number keys or arrows; quantities by arrow keys.",
 		HACK_KIND_CONTROLS},
 	{HACK_RIGHT_CLICK_CLOSE, "right-click-close", "Right click closes", "right click closes dialogs",
-		"A right click on an inventory, the stats, the spellbook or another dialog closes it.",
+		"A right click on an open inventory, container, stats, spellbook or other item dialog "
+		"closes it, as its close button would.",
 		HACK_KIND_CONTROLS},
 	{HACK_KEY_MOUSE_KEYS, "key-mouse-keys", "Key-mouse keys", "Space or Esc leave key-mouse",
 		"In key-mouse mode (Space in a dialog), Space stops it again and Esc stops it and "
