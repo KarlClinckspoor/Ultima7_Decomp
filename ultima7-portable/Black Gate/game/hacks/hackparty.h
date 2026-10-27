@@ -24,6 +24,11 @@ void HackOpenItemDialog(objref item, uint8_t stats);
  * instead (party-keys, target-keys). Nonzero when the picking is over: *picked is the item, or
  * 0 when it was cancelled. continuing is zero on the first call of each picking. */
 uint8_t HackSelectByKey(objref *picked, uint8_t continuing);
+/* Set while HackSelectByKey has been picking; getpick.cpp clears it when the picking ends. */
+extern uint8_t HackPicking;
+/* u7event.cpp: the keyboard mouse polls keys while the player picks; nonzero when the key is
+ * one of the picking keys, which HackSelectByKey then gets instead. */
+uint8_t HackTakePickingKey(uint16_t key);
 
 /* itemdrag.cpp, while an item is dragged: F1-F8 or Shift+F1-F8 drops it on that member or
  * into their backpack (party-keys). Nonzero, with the destination kept for HackDropByKey,

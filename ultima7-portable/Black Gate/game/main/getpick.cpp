@@ -58,6 +58,7 @@ int8_t HavePlayerSelect(objref *picked, Coord *px, Coord *py, int16_t *pz)
 			}
 		}
 	}
+	HackPicking = 0;
 	SelectMouseCursor(cursor);
 	if (IS_VALID(obj)) {
 		*px = Item_getX((objref &)obj);

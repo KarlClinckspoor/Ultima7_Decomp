@@ -66,6 +66,10 @@ enum {
 };
 
 uint8_t HackSelectingForTarget;
+uint8_t HackPicking;
+
+/* a key the keyboard mouse took while picking, kept for HackSelectByKey */
+static uint16_t PendingKey;
 
 static uint8_t Mode;
 static int16_t ResultCount, Selected;
@@ -354,6 +358,32 @@ uint8_t HackTargetSelectKey(uint16_t key, objref keyItem, objref *picked, uint8_
 	return Finish(picked, selected);
 }
 
+/* The keys HackSelectByKey answers. */
+static uint8_t IsPickingKey(uint16_t key)
+{
+	objref item;
+	uint8_t stats;
+
+	if (HackItemForKey(key, &item, &stats))
+		return !stats && key != 'b' && key != 'B';
+	if (!plat_hack(HACK_TARGET_KEYS))
+		return 0;
+	switch (key) {
+	case 'a': case 'A': case 'g': case 'G': case 'r': case 'R': case 't': case 'T':
+	case 13: case 27:
+		return 1;
+	}
+	return 0;
+}
+
+uint8_t HackTakePickingKey(uint16_t key)
+{
+	if (!HackPicking || key == 0 || !IsPickingKey(key))
+		return 0;
+	PendingKey = key;
+	return 1;
+}
+
 uint8_t HackSelectByKey(objref *picked, uint8_t continuing)
 {
 	uint16_t key;
@@ -365,10 +395,16 @@ uint8_t HackSelectByKey(objref *picked, uint8_t continuing)
 	if (!continuing) {
 		Mode = MODE_NONE;
 		LabelShown = 0;
+		PendingKey = 0;
 	}
-	if (!KeyPressed())
+	HackPicking = 1;
+	if (PendingKey != 0) {
+		key = PendingKey;
+		PendingKey = 0;
+	} else if (KeyPressed())
+		key = PollKey(1);
+	else
 		return 0;
-	key = PollKey(1);
 	/* a member or their pack; their stats mean nothing here */
 	if (HackItemForKey(key, &item, &stats) && (stats || key == 'b' || key == 'B'))
 		return 0;
@@ -408,6 +444,8 @@ uint8_t HackTargetKey(uint16_t key, uint8_t inDialogs)
 extern "C" void ResetHacktargetGlobals(void)
 {
 	HackSelectingForTarget = 0;
+	HackPicking = 0;
+	PendingKey = 0;
 	Mode = MODE_NONE;
 	ResultCount = 0;
 	Selected = 0;
