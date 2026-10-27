@@ -16,12 +16,14 @@
 #include "oops.h"
 #include "spell.h"
 #include "u7event.h"
+#include "plat.h"
 #include "cast.h"
 #include "text.h"
 #include "type.h"
 #include "camera.h"
 #include "vidmode.h"
 #include "spellbk.h"
+#include "hackparty.h"
 
 struct View;
 
@@ -105,6 +107,8 @@ void Spellbook::paint(View *target)
 		uint16_t count;
 		int16_t circle = spells[0]->getFrame();
 		char text[20];
+		/* port only: cast-by-key shows the spells' rune letters while Shift is held */
+		uint8_t runes = plat_hack(HACK_CAST_BY_KEY) && GetLeftAndRightShiftStatus();
 		if (circle != 0) {
 			int16_t width;
 			y = bounds.y + 24;
@@ -129,9 +133,17 @@ void Spellbook::paint(View *target)
 			x = bounds.x + column * 54 + 71;
 			y = bounds.y + row * 17 + 40;
 			spell = circle * 8 + i;
-			if (spell < 8)
+			if (spell < 8 && !runes)
 				break;
-			if (SpellRef(displayed).hasSpell(spell)) {
+			if (runes && SpellRef(displayed).hasSpell(spell)) {
+				/* in red, right-aligned where the count ends */
+				strncpy(text, HackSpellRunes(spell), 20);
+				SpellbookTextPrinter.setFont(7);
+				SpellbookTextPrinter.x = x + 10 - SpellbookTextPrinter.textWidth(text);
+				SpellbookTextPrinter.y = y;
+				SpellbookTextPrinter.printString(text);
+				SpellbookTextPrinter.setFont(5);
+			} else if (SpellRef(displayed).hasSpell(spell)) {
 				count = SpellCastCounts[spell];
 				if (count != 0) {
 					sprintf(text, "%3d", count);
