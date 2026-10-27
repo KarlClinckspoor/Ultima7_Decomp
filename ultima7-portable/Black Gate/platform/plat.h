@@ -17,6 +17,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "hacks.h"
+
 /* The game packs its own structs; these keep the host's layout on both sides. */
 #pragma pack(push)
 #pragma pack()

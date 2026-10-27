@@ -93,6 +93,7 @@ target_include_directories(u7_game PUBLIC
     "${U7_GAME_DIR}/sound"
     "${U7_GAME_DIR}/sound/drv"
     "${U7_GAME_DIR}/zevent"
+    "${U7_GAME_DIR}/hacks"
     "${U7_PLATFORM_DIR}"
 )
 # The code expects signed char, keeps null tests after a dereference as Borland did, and (C++)

@@ -14,7 +14,7 @@
 #define MOUSE_WIDTH 640
 #define MOUSE_HEIGHT 200
 
-enum { EVENT_KEY, EVENT_MOVE, EVENT_BUTTON, EVENT_FOCUS_LOST };
+enum { EVENT_KEY, EVENT_MOVE, EVENT_BUTTON, EVENT_FOCUS_LOST, EVENT_WHEEL };
 
 typedef struct {
 	uint8_t kind;
@@ -49,6 +49,8 @@ static bool timers_started;
 static uint32_t timer_ticks;
 static bool pumping;
 static int64_t clock_start_us;
+/* F11 (Cmd+, on macOS) was pressed: plat_pump opens the hacks menu. */
+static bool menu_requested;
 
 void events_init(void)
 {
@@ -73,6 +75,7 @@ void events_reset(void)
 	timers_started = false;
 	timer_ticks = 0;
 	pumping = false;
+	menu_requested = false;
 	/* Each program's clock starts at zero. */
 	clock_start_us = backend_elapsed_us();
 }
@@ -380,6 +383,13 @@ void events_push(const MTY_Event *event, MTY_Size view)
 			return;
 		e.kind = EVENT_FOCUS_LOST;
 		break;
+	case MTY_EVENT_SCROLL:
+		/* for the hacks menu only; the game had no wheel */
+		if (event->scroll.y == 0)
+			return;
+		e.kind = EVENT_WHEEL;
+		e.y = event->scroll.y > 0 ? 1 : -1;
+		break;
 	default:
 		return;
 	}
@@ -401,6 +411,11 @@ static void deliver_mouse(uint16_t events)
 		mouse_handler(events, mouse_buttons, mouse_x, mouse_y);
 }
 
+static bool is_menu_key(MTY_Key key, MTY_Mod mod)
+{
+	return key == MTY_KEY_F11 || (key == MTY_KEY_COMMA && (mod & MTY_MOD_WIN));
+}
+
 static void handle(const queued_event *e)
 {
 	uint16_t bios;
@@ -410,6 +425,10 @@ static void handle(const queued_event *e)
 		modifiers = bios_modifiers((MTY_Mod) e->mod);
 		if (!e->pressed)
 			break;
+		if (is_menu_key((MTY_Key) e->key, (MTY_Mod) e->mod)) {
+			menu_requested = true;
+			break;
+		}
 		bios = keys_bios_word((MTY_Key) e->key, (MTY_Mod) e->mod);
 		/* A full buffer drops the key, as the BIOS did. */
 		if (bios != 0 && key_count < KEY_BUFFER_SIZE) {
@@ -436,7 +455,64 @@ static void handle(const queued_event *e)
 	case EVENT_FOCUS_LOST:
 		modifiers = 0;
 		break;
+	case EVENT_WHEEL:
+		break;
 	}
+}
+
+bool events_menu_poll(menu_input *in)
+{
+	queued_event e;
+	bool found = false;
+
+	MTY_MutexLock(queue_lock);
+	while (!found && queue_count > 0) {
+		e = queue[0];
+		memmove(queue, queue + 1, (queue_count - 1) * sizeof *queue);
+		queue_count--;
+		if (e.kind == EVENT_KEY && e.pressed) {
+			in->kind = MENU_KEY;
+			in->key = (MTY_Key) e.key;
+			in->mod = (MTY_Mod) e.mod;
+			found = true;
+		} else if (e.kind == EVENT_MOVE) {
+			mouse_x = e.x;
+			mouse_y = e.y;
+		} else if (e.kind == EVENT_BUTTON && e.pressed && e.button == 1) {
+			in->kind = MENU_CLICK;
+			in->x = mouse_x;
+			in->y = mouse_y;
+			found = true;
+		} else if (e.kind == EVENT_WHEEL) {
+			in->kind = MENU_WHEEL;
+			in->y = e.y;
+			found = true;
+		}
+	}
+	MTY_MutexUnlock(queue_lock);
+	return found;
+}
+
+/* The game is stopped while the menu is open: its clock does not run, and keys and buttons
+ * held when it opened are let go when it closes. */
+static void run_menu(void)
+{
+	int64_t opened = backend_elapsed_us();
+	uint16_t held = mouse_buttons;
+
+	menu_requested = false;
+	if (video_text_shown())
+		return;
+	hacks_menu_run();
+	clock_start_us += backend_elapsed_us() - opened;
+	modifiers = 0;
+	mouse_buttons = 0;
+	if (held & 1)
+		deliver_mouse(PLAT_MOUSE_LEFT_UP);
+	if (held & 2)
+		deliver_mouse(PLAT_MOUSE_RIGHT_UP);
+	/* where the pointer went while the menu was open */
+	deliver_mouse(PLAT_MOUSE_MOVED);
 }
 
 static void run_timers(void)
@@ -478,8 +554,21 @@ void plat_pump(void)
 	queue_count = 0;
 	MTY_MutexUnlock(queue_lock);
 
-	for (uint32_t i = 0; i < count; i++)
+	for (uint32_t i = 0; i < count; i++) {
 		handle(&taken[i]);
+		if (menu_requested) {
+			/* events after F11 go to the menu */
+			MTY_MutexLock(queue_lock);
+			if (queue_count + (count - i - 1) <= EVENT_QUEUE_SIZE) {
+				memmove(queue + (count - i - 1), queue, queue_count * sizeof *queue);
+				memcpy(queue, taken + i + 1, (count - i - 1) * sizeof *queue);
+				queue_count += count - i - 1;
+			}
+			MTY_MutexUnlock(queue_lock);
+			run_menu();
+			break;
+		}
+	}
 	run_timers();
 	/* VGA memory was always on screen, and the pointer is drawn into it as the mouse moves,
 	 * so loops that only poll for input still show it. */

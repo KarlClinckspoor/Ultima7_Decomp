@@ -37,6 +37,29 @@ MTY_Key keys_for_char(char c);
 /* The window's client size, as the app thread last saw it. */
 MTY_Size backend_view_size(void);
 
+/* The hacks menu reads the window's events itself while it is open. */
+enum { MENU_KEY, MENU_CLICK, MENU_WHEEL };
+typedef struct {
+	uint8_t kind;
+	MTY_Key key;
+	MTY_Mod mod;
+	int16_t x, y;            /* a click: the mouse position, 640x200; a wheel: its turn */
+} menu_input;
+/* Takes the next key press, left click or wheel turn from the window's queue; false when
+ * there is none. Game thread, while the menu is open. */
+bool events_menu_poll(menu_input *in);
+
+/* hacks.c: the UltimaHacks switches (hacks.h) */
+/* Takes --hack NAME and --no-hack NAME (argv[*i] and the next); true when it was one. */
+bool hacks_take_option(int argc, char **argv, int *i);
+/* Reads hacks.cfg in the game folder, then applies the command line's switches over it. */
+void hacks_load(void);
+void hacks_apply_options(void);
+/* Writes the switches that are on to the log. */
+void hacks_log(void);
+/* The menu, until the player closes it. Game thread, from plat_pump. */
+void hacks_menu_run(void);
+
 /* testinput.c */
 bool test_input_active(void);
 /* Queues the U7_TEST_INPUT steps that are due, as if the user had made them. Game thread. */
@@ -65,6 +88,8 @@ void video_refresh(bool force);
  * screen until video_show_game. */
 void video_show_text(const uint16_t *cells, int16_t cursor_x, int16_t cursor_y);
 void video_show_game(void);
+/* True while the text screen is on show. */
+bool video_text_shown(void);
 /* The text screen as VGA showed it, 720x400, at this count of 70 Hz frames (for blinking). */
 void video_render_text(uint8_t (*rgba)[4], const uint16_t *cells, int16_t cursor_x,
 	int16_t cursor_y, int64_t frame);

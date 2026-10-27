@@ -293,7 +293,12 @@ static void show_help(void)
 		"  --quiet-weapons     no crackle from the fire sword and firedoom staff, no hum from\n"
 		"                      magic weapons\n"
 		"  --mt32-short-waits  no pauses after MT-32 memory writes (ending music), which\n"
-		"                      the emulated synth does not need\n");
+		"                      the emulated synth does not need\n"
+		"\n"
+		"UltimaHacks (F11 in the game opens their menu):\n"
+		"  --hack <names>      turn these on for this run (comma-separated, or all)\n"
+		"  --no-hack <names>   turn these off for this run\n"
+		"  --hack list         list them\n");
 	exit(0);
 }
 
@@ -309,6 +314,8 @@ static const char *take_data_dir(int argc, char **argv)
 			program_name = argv[++i];
 		else if (i > 0 && strcmp(argv[i], "--help") == 0)
 			show_help();
+		else if (i > 0 && hacks_take_option(argc, argv, &i))
+			continue;
 		else {
 			/* The programs read these too; which synth plays is the backend's choice. */
 			if (strcmp(argv[i], "--adlib") == 0 || strncmp(argv[i], "--adlib=", 8) == 0)
@@ -436,6 +443,9 @@ int main(int argc, char **argv)
 #endif
 		}
 	}
+	hacks_load();
+	hacks_apply_options();
+	hacks_log();
 	if (!files_check_data(problem, sizeof problem)) {
 		/* macOS runs a downloaded app from a hidden copy until it is moved in Finder. */
 		if (strstr(own_dir, "/AppTranslocation/") != NULL)

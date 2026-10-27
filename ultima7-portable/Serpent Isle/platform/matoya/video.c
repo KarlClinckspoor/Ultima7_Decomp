@@ -140,6 +140,11 @@ void video_show_game(void)
 	video_refresh(true);
 }
 
+bool video_text_shown(void)
+{
+	return text_shown;
+}
+
 /* The VGA text palette: attribute colours 0-15. */
 static const uint8_t text_colours[16][3] = {
 	{0x00, 0x00, 0x00}, {0x00, 0x00, 0xAA}, {0x00, 0xAA, 0x00}, {0x00, 0xAA, 0xAA},
