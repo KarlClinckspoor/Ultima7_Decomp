@@ -27,8 +27,6 @@
 #include "vstring.h"
 #include "hackinfo.h"
 
-#define BACKPACK 801
-#define BAG 802
 #define LOCKED_CHEST 522
 #define MAGIC_SCROLL 715
 #define SPELL_SHAPES 1489        /* the spellbook's pages: 8 spells to a shape */
@@ -54,22 +52,6 @@ struct ShapeCaption : Caption {
 			ShapeManager_draw(&gShapeManager, target, x, y, shape, frame, 0, 0);
 	}
 };
-
-/* A bulk as the game counts it for a container's room: with flexible-bags on, a bag or
- * backpack takes an eighth of its own (at least 1) plus what is in it. */
-static int16_t ItemBulk(objref item)
-{
-	int16_t type = item.type();
-	int16_t bulk = GetItemTypeBulk(type);
-
-	if (plat_hack(HACK_FLEXIBLE_BAGS) && (type == BAG || type == BACKPACK)) {
-		bulk >>= 3;
-		if (bulk == 0)
-			bulk = 1;
-		bulk += DetermineBulkOfContents(item);
-	}
-	return bulk;
-}
 
 /* "name: 1.2", "name: 1.2 (contents: 3.4)", "name: 1.2 (contents: 3.4 of 5.6)", or
  * "name of contents: 3.4"; "" when there is nothing to say. */
@@ -158,7 +140,7 @@ uint8_t HackItemLabel(objref item, char *out, uint8_t inDialogs, int16_t x, int1
 			weight += contents;
 		FormatAmounts(out, "weight", weight, contents, 0);
 	} else if (keys & 4) {
-		FormatAmounts(out, "bulk", ItemBulk(item), DetermineBulkOfContents(item),
+		FormatAmounts(out, "bulk", DetermineItemBulk(item), DetermineBulkOfContents(item),
 			GetItemTypeBulk(item.type()));
 	} else if (keys & 8) {
 		ShowContent(item, inDialogs, x, y);

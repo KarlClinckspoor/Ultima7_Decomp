@@ -3,6 +3,8 @@
  */
 
 #include "u7port.h"
+#include "plat.h"
+#include "bogus.h"
 #include "u7event.h"
 #include "item.h"
 #include "ucvalue.h"
@@ -38,6 +40,12 @@ void UC_ItemSay(Value *args, Value *)
 		objref r = obj;
 
 		ShowBarkInDialogs(r, TEXT(args - 2, 1));
+	} else if (plat_hack(HACK_ITEM_KEYS)) {
+		/* UltimaHacks: an item used from inside a pack says it over the pack's owner or the
+		 * outermost container, where it can be seen */
+		objref outer = GetOuterContainer(objref(obj), objref(0));
+
+		SpriteManager_barkOnItem(&gSpriteManager, outer.off, TEXT(args - 2, 1), 0, 15, 0);
 	} else
 		SpriteManager_barkOnItem(&gSpriteManager, obj, TEXT(args - 2, 1), 0, 15, 0);
 }
