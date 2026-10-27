@@ -51,6 +51,7 @@
 #include "collide.h"
 #include "u7map.h"
 #include "slider.h"
+#include "hackgame.h"
 
 /* the save, load and options dialog */
 struct SaveGump : Control {
@@ -134,6 +135,35 @@ int8_t RunSaveDialog(uint8_t *quit)
 	return 1;
 }
 
+/* UltimaHacks' processSliderInput: Up the most, Down the least, Left and Right a step (five
+ * with Shift), Enter accepts. GUMP_REDRAW, GUMP_CLOSE, or 0 for no key. */
+static uint8_t HackSliderKey(SliderGump *box)
+{
+	int16_t steps = GetLeftAndRightShiftStatus() ? 5 : 1;
+
+	if (!PollKeyToGlobalDiscarding())
+		return 0;
+	switch (GetPolledKey()) {
+	case 0x148:
+		box->value = box->maximum;
+		return GUMP_REDRAW;
+	case 0x150:
+		box->value = box->minimum;
+		return GUMP_REDRAW;
+	case 0x14B:
+		while (steps--)
+			box->stepDown();
+		return GUMP_REDRAW;
+	case 0x14D:
+		while (steps--)
+			box->stepUp();
+		return GUMP_REDRAW;
+	case 13:
+		return GUMP_CLOSE;
+	}
+	return 0;
+}
+
 int16_t RunSliderGump(int16_t low, int16_t high, int16_t increment, int16_t initial, int16_t x, int16_t y)
 {
 	uint8_t result = 0;
@@ -145,12 +175,21 @@ int16_t RunSliderGump(int16_t low, int16_t high, int16_t increment, int16_t init
 	box.paint(&Viewport);
 	SetFixedPalette(0);
 	CopyFrameBuffer();
-	GameInput.enableKeyboardMouse();
+	/* UltimaHacks: with the dialog keys the slider takes keys, not key-mouse */
+	if (!plat_hack(HACK_DIALOG_KEYS))
+		GameInput.enableKeyboardMouse();
 	while (result != GUMP_CLOSE) {
 		plat_yield();
 		UpdateAndCopyMouseState(&state);
 		if (state.clicked()) {
 			result = box.handle(&state);
+			if (result == GUMP_REDRAW) {
+				box.paint(&Viewport);
+				CopyFrameBuffer();
+			}
+		} else if (plat_hack(HACK_RIGHT_CLICK_CLOSE) && state.pressed(2)) {
+			result = GUMP_CLOSE;
+		} else if (plat_hack(HACK_DIALOG_KEYS) && !KeyMouseEnabled && (result = HackSliderKey(&box)) != 0) {
 			if (result == GUMP_REDRAW) {
 				box.paint(&Viewport);
 				CopyFrameBuffer();

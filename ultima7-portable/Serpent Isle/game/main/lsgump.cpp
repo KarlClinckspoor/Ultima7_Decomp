@@ -56,6 +56,8 @@ struct SaveGump : Control {
 	uint8_t loadGame();
 	void select(int16_t);
 	uint8_t handle(MouseState *);
+	uint8_t hackKey(uint16_t);
+	void hackChoose(int16_t);
 };
 
 extern View Viewport;
@@ -90,6 +92,9 @@ void SaveSlot::edit(uint16_t key, uint8_t replace)
 	case 0x14d: /* right arrow */
 		break;
 	default:
+		/* UltimaHacks: keys that type nothing leave the name as it is */
+		if (plat_hack(HACK_DIALOG_KEYS) && (key < 32 || key > 126))
+			break;
 		if (replace) {
 			strncpy(text, "", 80);
 			length = 0;
@@ -417,6 +422,61 @@ inline void SaveGump::select(int16_t slot)
 	selected = slot;
 }
 
+/* UltimaHacks: picks a slot by key, as a click on it would. */
+void SaveGump::hackChoose(int16_t i)
+{
+	slots[i]->advance();
+	PlaySoundSimple(134);
+	if (selected != -1)
+		strncpy(slots[selected]->text, savedText, 80);
+	select(i);
+	Timer_restart(&cursorTimer);
+	strncpy(savedText, slots[selected]->text, 80);
+	replaceText = 1;
+	if (occupied[selected]) {
+		save.show();
+		load.show();
+	} else {
+		load.hide();
+		save.hide();
+	}
+	paint(&Viewport);
+	CopyFrameBuffer();
+}
+
+/* UltimaHacks' saveDialog keys: Esc closes, Up and Down move between the slots, 1-9 and 0
+ * pick one; with a slot picked, Enter or Alt+S saves and Alt+L loads. 0 for other keys. */
+uint8_t SaveGump::hackKey(uint16_t key)
+{
+	int16_t slot;
+
+	switch (key) {
+	case 27:
+		return GUMP_CLOSE;
+	case 0x148:
+		slot = selected <= 0 ? 9 : selected - 1;
+		break;
+	case 0x150:
+		slot = selected == -1 || selected == 9 ? 0 : selected + 1;
+		break;
+	case 13:
+	case 0x11F:
+		if (selected != -1 && save.isVisible())
+			return saveGame();
+		return 0;
+	case 0x126:
+		if (selected != -1 && load.isVisible())
+			return loadGame();
+		return 0;
+	default:
+		if (selected != -1 || key < '0' || key > '9')
+			return 0;
+		slot = key == '0' ? 9 : key - '1';
+	}
+	hackChoose(slot);
+	return GUMP_HANDLED;
+}
+
 uint8_t SaveGump::handle(MouseState *state)
 {
 	int16_t mouseX, mouseY;
@@ -444,6 +504,8 @@ uint8_t SaveGump::handle(MouseState *state)
 			break;
 		}
 	}
+	if (keyPending && hasMouse && plat_hack(HACK_DIALOG_KEYS) && (result = hackKey(key)) != 0)
+		return result;
 	if (keyPending && selected != -1) {
 		if (!hasMouse) {
 			blink(1);
