@@ -29,6 +29,7 @@
 #include "sprite.h"
 #include "voice.h"
 #include "convmgr.h"
+#include "hackconv.h"
 
 struct View;
 struct ConversationObject;
@@ -174,7 +175,7 @@ uint8_t OpenConversationGumps(int16_t mode)
 
 	SetFixedPalette(0);
 	SelectMouseCursor(0);
-	gCamera.beginFrame();
+	HackDrawWorldForConversation();     /* gCamera.beginFrame(), maybe darkened */
 	SavedScreen = gShapeManager.allocateView(0, 0, 319, 199);
 	saved = gShapeManager.lockView(SavedScreen);
 	CopyView(&Viewport, saved);
@@ -385,7 +386,10 @@ void WaitForAnswer(void)
 	ConversationAnswers->show();
 	ConversationAnswers->options.layout();
 	RepaintConversation();
-	GameInput.enableKeyboardMouse();
+	if (plat_hack(HACK_CONVERSATION_KEYS))
+		HackStartAnswers(ConversationAnswers);
+	else
+		GameInput.enableKeyboardMouse();
 	/* only the return below ends the loop */
 	while (!done) {
 		PlayAmbientSounds();
@@ -393,6 +397,8 @@ void WaitForAnswer(void)
 		ContinuePlayingSpeech();
 		plat_yield();
 		UpdateAndCopyMouseState(&m);
+		if (plat_hack(HACK_CONVERSATION_KEYS))
+			HackAnswerKeys(ConversationAnswers, &m);
 		if (m.clicked() && ConversationAnswers->handle(&m)) {
 			ConversationAnswers->hide();
 			AvatarFace->hide();
@@ -404,6 +410,10 @@ void WaitForAnswer(void)
 /* wait for a click */
 void WaitForTextClick(void)
 {
+	if (plat_hack(HACK_CONVERSATION_KEYS)) {
+		HackWaitForTextClick();
+		return;
+	}
 	GameInput.enableKeyboardMouse();
 	RepaintConversation();
 	SkipToMouseRelease();
@@ -453,6 +463,10 @@ void ShowSignGump(int16_t shape, char *text)
 	box.paint(&Viewport);
 	SetFixedPalette(0);
 	CopyFrameBuffer();
+	if (plat_hack(HACK_CONVERSATION_KEYS)) {
+		HackWaitForSign();
+		return;
+	}
 	while (!GameInput.isButtonPressed(1))
 		;
 }

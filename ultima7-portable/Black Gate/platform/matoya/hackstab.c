@@ -48,9 +48,9 @@ const hack_info hack_table[] = {
 		"A bag or backpack takes up only as much room as what is in it, so one fits inside "
 		"another more easily.",
 		HACK_KIND_GAMEPLAY},
-	{HACK_CONVERSATION_KEYS, "conversation-keys", "Conversation keys", "arrows, Tab, Enter in talk",
-		"In conversations the arrows and Tab move between the answers and Enter, Space or "
-		"Ctrl chooses one or turns the page; Enter and Space turn the pages of books too.",
+	{HACK_CONVERSATION_KEYS, "conversation-keys", "Conversation keys", "Tab, arrows and Enter in talk",
+		"Tab or Right moves the pointer to the next answer, Shift+Tab or Left to the one before. "
+		"Enter, Space or Ctrl choose it, and turn the pages of talk, books, scrolls and signs.",
 		HACK_KIND_CONTROLS},
 	{HACK_DARK_CONVERSATION, "dark-conversation", "Dark conversation", "darken the world when talking",
 		"The world is darkened behind conversations, so their text is easier to read.",

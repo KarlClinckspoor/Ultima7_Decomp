@@ -96,6 +96,8 @@ struct AnswerSpot {
 };
 
 AnswerSpot AnswerSpots[25] = { 0 };
+/* UltimaHacks conversation-keys: the click being handled was a key, with no button to wait for */
+uint8_t AnswerKeyClick = 0;
 
 FaceGump::FaceGump(int16_t x, int16_t y)
 {
@@ -269,12 +271,12 @@ uint8_t AnswerPane::handle(MouseState *m)
 					a->text[ANSWER_SIZE - 1] = 0;
 				}
 				strncpy(ChosenAnswer, a->text, ANSWER_SIZE);
-				while (!GameInput.isButtonReleased(1))
+				while (!AnswerKeyClick && !GameInput.isButtonReleased(1))
 					plat_yield();
 				return 8;
 			}
 		}
-		while (!GameInput.isButtonReleased(1))
+		while (!AnswerKeyClick && !GameInput.isButtonReleased(1))
 			plat_yield();
 	}
 	return 0;
@@ -433,7 +435,42 @@ int16_t TextBox::lines()
 	return r.height() / lh;
 }
 
+/* UltimaHacks conversation-keys: how many answers are offered */
+int16_t AnswerCount(void)
+{
+	Answer *a = 0;
+	int16_t n = 0;
+
+	while (OfferedAnswers.next(&a))
+		n++;
+	return n;
+}
+
+/* UltimaHacks conversation-keys: where to put the pointer on answer index (from 0), or just
+ * left of the answers for -1; 0 when that answer is scrolled out of sight. */
+uint8_t AnswerCursorSpot(AnswerGump *answers, int16_t index, int16_t *x, int16_t *y)
+{
+	AnswerPane *pane = &answers->options;
+	AnswerSpot *spot;
+	int16_t lh = YellowTextPrinter.charHeight(0);
+
+	if (index < 0) {
+		*x = pane->bounds.x - 6;
+		*y = pane->bounds.y + 4;
+		return 1;
+	}
+	if (index + 1 >= (int16_t) (sizeof AnswerSpots / sizeof AnswerSpots[0]))
+		return 0;
+	spot = &AnswerSpots[index + 1];
+	if (spot->line < pane->top || spot->line - pane->top >= pane->bounds.height() / lh)
+		return 0;
+	*x = pane->bounds.x + spot->x + 3;
+	*y = pane->bounds.y + (spot->line - pane->top) * lh + 4;
+	return 1;
+}
+
 extern "C" void ResetConvgumpGlobals(void)
 {
+	AnswerKeyClick = 0;
 	memset(AnswerSpots, 0, sizeof(AnswerSpots));
 }
