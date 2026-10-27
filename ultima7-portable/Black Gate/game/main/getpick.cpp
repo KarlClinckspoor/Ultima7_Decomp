@@ -17,6 +17,7 @@
 #include "target.h"
 #include "camera.h"
 #include "gumpmgr.h"
+#include "hackparty.h"
 
 #define IS_VALID(r) ((int8_t) ((r) != 0))
 #define IS_EVENT(s, e) ((uint8_t) ((s).action == (e)))
@@ -30,11 +31,19 @@ int8_t HavePlayerSelect(objref *picked, Coord *px, Coord *py, int16_t *pz)
 	int16_t x, y;
 	MouseState state;
 	uint8_t cursor = CursorBase;
+	uint8_t continuing = 0;     /* port only: for the hacks' picking keys */
 
 	SelectMouseCursor(2);
 	*picked = 0;
 	GameInput.enableKeyboardMouse();
 	while (!done) {
+		/* port only: party-keys and target-keys pick by keyboard (UltimaHacks' selectByKey) */
+		if (HackSelectByKey((objref *)&obj, continuing)) {
+			x = MouseState_getX(GetLastMouseState());
+			y = GetLastMouseState()->y;
+			break;
+		}
+		continuing = 1;
 		UpdateAndCopyMouseState(&state);
 		if (IS_VALID(state.action) && !IS_EVENT(state, 4)) {
 			x = MouseState_getX(&state);
@@ -49,6 +58,7 @@ int8_t HavePlayerSelect(objref *picked, Coord *px, Coord *py, int16_t *pz)
 			}
 		}
 	}
+	HackPicking = 0;
 	SelectMouseCursor(cursor);
 	if (IS_VALID(obj)) {
 		*px = Item_getX((objref &)obj);

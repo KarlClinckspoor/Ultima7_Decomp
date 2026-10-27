@@ -17,6 +17,7 @@
 #include "u7event.h"
 #include "gumpmgr.h"
 #include "hackgame.h"
+#include "hackparty.h"
 
 #define KEY_ESCAPE          27
 #define NO_DIRECTION        16
@@ -260,6 +261,9 @@ MouseState *PollKeyboardMouse(void)
 		return MouseEventQueue;
 	}
 	key = PollKey(1);
+	/* port only: keys that pick by keyboard (party-keys, target-keys) are not for the pointer */
+	if (HackTakePickingKey(key))
+		key = 0;
 	/* UltimaHacks: Space ends key-mouse, Esc too and closes the dialogs, Tab cycles them */
 	if (plat_hack(HACK_KEY_MOUSE_KEYS)) {
 		switch (key) {

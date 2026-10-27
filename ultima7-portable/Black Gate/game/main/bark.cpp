@@ -21,6 +21,7 @@
 #include "type.h"
 #include "cullmask.h"
 #include "makemojo.h"
+#include "hackparty.h"
 
 struct Point {
 	int16_t x0, y0;
@@ -112,6 +113,9 @@ uint8_t SpriteManager_clearOverlaps(SpriteManager *pool, int16_t shape, Rect *bo
 int16_t SpriteManager_barkOnItem(SpriteManager *pool, int16_t item, char *text, uint8_t mode,
 	int16_t lifetime, uint8_t force)
 {
+	/* port only: cast-by-key hides the runes a spell barks */
+	if (HackBarksSuppressed)
+		return 0;
 	if (item == 0 || !CanVisit(&objref(item)) || IsItemOccluded(item, 0) || Item_getZ(&objref(item)) > (uint16_t)CeilingZ) {
 		return 0;
 	}

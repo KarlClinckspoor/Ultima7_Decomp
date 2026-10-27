@@ -52,6 +52,7 @@
 #include "iteminfo.h"
 #include "collide.h"
 #include "u7map.h"
+#include "hackparty.h"
 
 #define TYPE(p) ((p)->typeFrame & 0x3ff)
 #define FRAME(p) (((p)->typeFrame & 0x7c00) >> 10)
@@ -472,6 +473,9 @@ void DragItem(Panel *from, MouseState *state)
 		drag.Control::show();
 		drag.drag(state);
 	}
+	/* port only: dropped on a party member by key (party-keys) */
+	if (HackDropByKey(obj, from, IS_CLASS(ITEM(obj.off), TYPE_CLASS_QUANTITY)))
+		return;
 	node = 0;
 	quantity = IS_CLASS(ITEM(obj.off), TYPE_CLASS_QUANTITY);
 	while (List_stepForward(&OpenItemDialogsList, (DoubleLink **) &node)) {
@@ -855,6 +859,10 @@ void AddBarkCaption(objref obj, char *text)
 	int16_t z = 0;
 	int16_t found = 0;
 	int16_t i;
+
+	/* port only: cast-by-key hides the runes a spell barks */
+	if (HackBarksSuppressed)
+		return;
 
 	while (List_stepForward(&OpenItemDialogsList, (DoubleLink **) &node)) {
 		if (node->dialog->findPosition(obj, &x, &y)) {

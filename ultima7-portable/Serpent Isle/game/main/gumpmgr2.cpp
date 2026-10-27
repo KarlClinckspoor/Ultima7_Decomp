@@ -51,6 +51,7 @@
 #include "iteminfo.h"
 #include "collide.h"
 #include "u7map.h"
+#include "hackparty.h"
 
 #define SHAPE_JAWBONE       555
 #define SHAPE_SPELL_SCROLL  715
@@ -262,6 +263,9 @@ void DragItem(Panel *from, MouseState *state)
 		drag.Control::show();
 		drag.drag(state);
 	}
+	/* port only: dropped on a party member by key (party-keys) */
+	if (HackDropByKey(obj, from, IS_CLASS(ITEM(obj.off), TYPE_CLASS_QUANTITY)))
+		return;
 	node = 0;
 	quantity = IS_CLASS(ITEM(obj.off), TYPE_CLASS_QUANTITY);
 	while (List_stepForward(&OpenItemDialogsList, (DoubleLink **) &node)) {

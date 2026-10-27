@@ -14,6 +14,7 @@
 #include "bltshape.h"
 #include "u7point.h"
 #include "camera.h"
+#include "hackparty.h"
 
 #define TYPE(p) ((p)->typeFrame & 0x3ff)
 #define FRAME(p) (((p)->typeFrame & 0x7c00) >> 10)
@@ -78,6 +79,9 @@ void ItemDrag::drag(MouseState *state)
 	ShowCursor();
 	do {
 		plat_yield();
+		/* port only: party-keys gives the item to a member by key (UltimaHacks) */
+		if (HackDragKey())
+			break;
 		if (state->action == MOUSE_MOVE)
 			dragTo(MouseState_getX(state), state->y);
 	} while (!UpdateAndCopyMouseState(state)->released());
