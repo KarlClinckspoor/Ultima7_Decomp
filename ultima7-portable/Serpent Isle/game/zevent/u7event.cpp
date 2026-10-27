@@ -16,6 +16,8 @@
 #include "u7event.h"
 #include "u7ibuf.h"
 #include "combat.h"
+#include "gumpmgr.h"
+#include "hackgame.h"
 
 #define KEY_ESCAPE          27
 #define NO_DIRECTION        16
@@ -76,13 +78,21 @@ void RunKeyboardMouse(void)
 
 void PollKeyAndTranslateWithMouse(uint16_t *key, int16_t *x, int16_t *y)
 {
+	*key = 0;
+	*key = PollKey(1);
+	TranslateKeyWithMouse(key, x, y);
+}
+
+/* The second half of PollKeyAndTranslateWithMouse, for a key already polled (UltimaHacks'
+ * splitTranslateKeyAndMouse): Space starts key-mouse, Shift turns the arrows into digits, and
+ * a mouse event becomes a key from 0x201 on. */
+void TranslateKeyWithMouse(uint16_t *key, int16_t *x, int16_t *y)
+{
 	int16_t shift;
 	uint8_t event, button;
 	MouseState state;
 
-	*key = 0;
 	*x = *y = 0;
-	*key = PollKey(1);
 	shift = GetLeftAndRightShiftStatus();
 	switch (*key) {
 	case ' ':
@@ -252,6 +262,24 @@ MouseState *PollKeyboardMouse(void)
 		return MouseEventQueue;
 	}
 	key = PollKey(1);
+	/* UltimaHacks: Space ends key-mouse, Esc too and closes the dialogs, Tab cycles them */
+	if (plat_hack(HACK_KEY_MOUSE_KEYS)) {
+		switch (key) {
+		case 27:
+			if (DialogState != 0)
+				DialogState = DIALOG_DONE;
+			/* fall through */
+		case ' ':
+			KeyMouseEnabled = 0;
+			SetKeyMouseEvent(MOUSE_MOVE);
+			return MouseEventQueue;
+		case 9:
+		case 0x194:     /* Ctrl+Tab */
+			HackCycleItemDialogs(-1);
+			SetKeyMouseEvent(MOUSE_MOVE);
+			return MouseEventQueue;
+		}
+	}
 	switch (key) {
 	case '8':
 	case KEY_UP:

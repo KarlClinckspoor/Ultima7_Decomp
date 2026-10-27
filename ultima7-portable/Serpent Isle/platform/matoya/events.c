@@ -139,6 +139,9 @@ static uint16_t main_block_word(uint8_t scan, bool shift, bool ctrl, bool alt, b
 		/* Alt-1 .. Alt-= are 0x78 .. 0x83. */
 		if (scan >= 0x02 && scan <= 0x0D)
 			return word(scan + 0x76, 0);
+		/* Alt-\, as the AT keyboard BIOS gave it: UltimaHacks' cheat toggle */
+		if (c == '\\')
+			return word(scan, 0);
 		return c == ' ' ? word(scan, ' ') : 0;
 	}
 	if (ctrl) {

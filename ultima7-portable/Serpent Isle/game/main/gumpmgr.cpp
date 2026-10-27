@@ -15,6 +15,7 @@
 #include "dosio.h"
 #include "easyfile.h"
 #include "gumpmgr.h"
+#include "hackgame.h"
 #include "worldgmp.h"
 #include "itable.h"
 #include "datanode.h"
@@ -157,7 +158,9 @@ void StartNumberedDialog(int8_t number)
 	DialogState = number;
 	if (number != DIALOG_PICK) {
 		SelectMouseCursor(0);
-		GameInput.enableKeyboardMouse();
+		/* UltimaHacks: key-mouse would eat the keys until the mouse moved; Space starts it */
+		if (!HackKeysOn())
+			GameInput.enableKeyboardMouse();
 		SetFixedPalette(0);
 	}
 	GameInput.enterGumpMode();
@@ -262,6 +265,9 @@ void ItemDialogInputLoop()
 		UpdateAndCopyMouseState(&state);
 		if (state.valid() && !state.moving())
 			ProcessDialogInput(&state, 0, &selected);
+		/* UltimaHacks: the keys go to the switches first (and casting sees no key, too) */
+		if (HackKeysOn() && !KeyMouseEnabled && !KeyPressed())
+			HackKeyActions(0, 1);
 		if (PollKeyToGlobalDiscarding()) {
 			int16_t key = GetPolledKey();
 			uint8_t stats = 1;
@@ -269,6 +275,8 @@ void ItemDialogInputLoop()
 			uint8_t done;
 			int16_t n;
 
+			if (HackKeysOn() && HackKeyActions(key, 1))
+				key = 0;
 			switch (key) {
 			case 'I':
 			case 'i':
@@ -303,6 +311,26 @@ void ItemDialogInputLoop()
 	}
 	DialogState = DIALOG_DONE;
 	EndNumberedDialog();
+}
+
+void HackCycleItemDialogs(int16_t direction)
+{
+	GumpNode *node;
+	Gump *dialog;
+
+	if (!InGumpMode())
+		return;
+	if (direction > 0)
+		node = OpenItemDialogsList.head ? (GumpNode *) OpenItemDialogsList.head->next : 0;
+	else
+		node = (GumpNode *) OpenItemDialogsList.tail;
+	if (!node)
+		return;
+	dialog = node->dialog;
+	SetMouseCursorPosition((dialog->bounds.x + dialog->bounds.x1) / 2,
+		(dialog->bounds.y + dialog->bounds.y1) / 2);
+	OpenItemDialogsList.bringToFront(node);
+	RedrawDialogs();
 }
 
 GumpNode *GetOpenItemDialogListNode(objref obj, uint8_t stats)

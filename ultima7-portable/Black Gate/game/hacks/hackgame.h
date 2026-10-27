@@ -33,4 +33,30 @@ uint8_t HackPartyKey(uint16_t key, uint8_t inDialogs);    /* hackparty.cpp */
 uint8_t HackTargetKey(uint16_t key, uint8_t inDialogs);   /* hacktarget.cpp */
 uint8_t HackCastByKey(uint16_t key, uint8_t inDialogs);   /* hackcast.cpp */
 
+/* hackkeys.cpp */
+/* True when a switch that takes keys is on: the world and dialog loops then offer each key to
+ * HackKeyActions, and dialogs no longer start in key-mouse mode. */
+uint8_t HackKeysOn(void);
+struct objref;
+/* Opens an item's inventory (stats nonzero: an NPC's stats) as the I and Z keys do: in the
+ * dialogs already open, or starting the dialog loop when there are none. */
+void HackOpenItemDialog(objref obj, uint8_t stats);
+/* The Nth living party member (0 the Avatar), in NPC order, or an invalid ref. */
+objref HackPartyMember(int16_t n);
+/* The first item of this type (and quality and frame, 0xFF any) a party member carries, or an
+ * invalid ref. */
+objref HackFindPartyItem(int16_t type, int16_t quality, int16_t frame);
+/* Uses an item the party carries, wherever it is. Nonzero when one was found. */
+uint8_t HackUsePartyItem(int16_t type, int16_t quality, int16_t frame);
+/* The world's key path when HackKeysOn: polls a key unless the Avatar is still stepping,
+ * offers it to HackKeyActions and keep-moving, and translates it with the mouse as
+ * PollKeyAndTranslateWithMouse does; key is 0 when a hack used it. */
+void HackPollAndTranslateKey(uint16_t *key, int16_t *mouseX, int16_t *mouseY, uint8_t *steps);
+/* keep-moving: called by ProcessKey once the key is handled, to keep the Avatar walking. */
+void HackKeepMovingStep(uint8_t *steps);
+
+/* gumpmgr.cpp */
+/* Tab: brings the bottom inventory to the top (direction -1), Shift+Tab the second (1). */
+void HackCycleItemDialogs(int16_t direction);
+
 #endif

@@ -104,6 +104,7 @@ struct Input : MouseDevice {
 extern Input GameInput;
 
 void PollKeyAndTranslateWithMouse(uint16_t *, int16_t *, int16_t *);
+void TranslateKeyWithMouse(uint16_t *, int16_t *, int16_t *);
 int16_t KeyPressed(void);
 int16_t ReadKey(void);
 void UnreadKey(int16_t key);

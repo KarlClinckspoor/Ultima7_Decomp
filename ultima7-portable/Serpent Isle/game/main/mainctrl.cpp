@@ -46,6 +46,7 @@
 #include "keyring.h"
 #include "cheat.h"
 #include "mainctrl.h"
+#include "hackgame.h"
 
 #define SHAPE_CLOTH_MAP     178
 #define SHAPE_KEY_RING      485
@@ -497,6 +498,7 @@ void ProcessKey(uint16_t key, int16_t mouseX, int16_t mouseY, uint8_t *steps)
 			}
 		}
 	}
+	HackKeepMovingStep(steps);     /* UltimaHacks: q keeps the Avatar walking */
 	if (*steps && !CurrentVehicle) {
 		AvatarStepRequested = 1;
 		if (HasTarget(NPCRef(AvatarRef)))
@@ -521,7 +523,11 @@ void PollAndProcessKey(uint8_t *steps)
 	if (SingleStepMode && *steps == 0)
 		while (KeyPressed() == 0)
 			plat_yield();
-	PollKeyAndTranslateWithMouse(&key, &mouseX, &mouseY);
+	/* UltimaHacks: with a key switch on, each key goes to the switches first */
+	if (HackKeysOn())
+		HackPollAndTranslateKey(&key, &mouseX, &mouseY, steps);
+	else
+		PollKeyAndTranslateWithMouse(&key, &mouseX, &mouseY);
 	ProcessKey(key, mouseX, mouseY, steps);
 }
 

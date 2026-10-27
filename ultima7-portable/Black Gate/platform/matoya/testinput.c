@@ -3,7 +3,8 @@
  *   U7_TEST_INPUT="4000 key i; 6000 move 320 100; 6100 down; 6600 move 400 120; 6700 up"
  *
  * Each step is a time in milliseconds since the process started and an action: "key" with a
- * character or esc, enter, space, up, down, left, right, f1 to f12; "move x y" in the game's
+ * character or esc, enter, space, tab, backspace, up, down, left, right, home, end, pgup, pgdn,
+ * f1 to f12, after any of shift-, ctrl- and alt- for those keys; "move x y" in the game's
  * 640x200 mouse space; "down" and "up" for the left button, "rdown" and "rup" for the right;
  * "shot file.ppm" saves the frame on screen; "end n" makes the running program exit with code
  * n, as if it had quit by itself; "quit" ends the run. The clock runs across the whole session,
@@ -96,6 +97,12 @@ static MTY_Key named_key(const char *name)
 	if (strcmp(name, "down") == 0) return MTY_KEY_DOWN;
 	if (strcmp(name, "left") == 0) return MTY_KEY_LEFT;
 	if (strcmp(name, "right") == 0) return MTY_KEY_RIGHT;
+	if (strcmp(name, "tab") == 0) return MTY_KEY_TAB;
+	if (strcmp(name, "backspace") == 0) return MTY_KEY_BACKSPACE;
+	if (strcmp(name, "home") == 0) return MTY_KEY_HOME;
+	if (strcmp(name, "end") == 0) return MTY_KEY_END;
+	if (strcmp(name, "pgup") == 0) return MTY_KEY_PAGE_UP;
+	if (strcmp(name, "pgdn") == 0) return MTY_KEY_PAGE_DOWN;
 	if (name[0] == 'f' && name[1] >= '1' && name[1] <= '9') {
 		static const MTY_Key function_keys[] = {MTY_KEY_F1, MTY_KEY_F2, MTY_KEY_F3, MTY_KEY_F4,
 			MTY_KEY_F5, MTY_KEY_F6, MTY_KEY_F7, MTY_KEY_F8, MTY_KEY_F9, MTY_KEY_F10, MTY_KEY_F11,
@@ -138,7 +145,24 @@ static void parse(void)
 		if (sscanf(part, "%ld %15s", &at, action) != 2)
 			continue;
 		if (strcmp(action, "key") == 0 && sscanf(part, "%*d %*s %15s", arg) == 1) {
-			MTY_Key key = named_key(arg);
+			/* "shift-", "ctrl-" and "alt-" hold modifiers with the key */
+			MTY_Mod mod = MTY_MOD_NONE;
+			char *name = arg;
+			for (;;) {
+				if (strncmp(name, "shift-", 6) == 0 && name[6] != 0) {
+					mod |= MTY_MOD_LSHIFT;
+					name += 6;
+				} else if (strncmp(name, "ctrl-", 5) == 0 && name[5] != 0) {
+					mod |= MTY_MOD_LCTRL;
+					name += 5;
+				} else if (strncmp(name, "alt-", 4) == 0 && name[4] != 0) {
+					mod |= MTY_MOD_LALT;
+					name += 4;
+				} else {
+					break;
+				}
+			}
+			MTY_Key key = named_key(name);
 			if (key == MTY_KEY_NONE)
 				continue;
 			for (int pressed = 1; pressed >= 0; pressed--) {
@@ -146,6 +170,7 @@ static void parse(void)
 				s->at = at + (pressed ? 0 : release);
 				s->event.type = MTY_EVENT_KEY;
 				s->event.key.key = key;
+				s->event.key.mod = mod;
 				s->event.key.pressed = pressed != 0;
 			}
 		} else if (strcmp(action, "move") == 0 && sscanf(part, "%*d %*s %d %d", &x, &y) == 2) {

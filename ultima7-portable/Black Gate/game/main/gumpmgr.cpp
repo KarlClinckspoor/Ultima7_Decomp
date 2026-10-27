@@ -16,6 +16,7 @@
 #include "dosio.h"
 #include "easyfile.h"
 #include "gumpmgr.h"
+#include "hackgame.h"
 #include "worldgmp.h"
 #include "itable.h"
 #include "datanode.h"
@@ -211,7 +212,9 @@ void StartNumberedDialog(int8_t number)
 	DialogState = number;
 	if (number != DIALOG_PICK) {
 		SelectMouseCursor(0);
-		GameInput.enableKeyboardMouse();
+		/* UltimaHacks: key-mouse would eat the keys until the mouse moved; Space starts it */
+		if (!HackKeysOn())
+			GameInput.enableKeyboardMouse();
 		SetFixedPalette(0);
 	}
 	GameInput.enterGumpMode();
@@ -508,6 +511,9 @@ void ItemDialogInputLoop()
 		UpdateAndCopyMouseState(&state);
 		if (state.valid() && !state.moving())
 			ProcessDialogInput(&state, 0, &selected);
+		/* UltimaHacks: the keys go to the switches first (and casting sees no key, too) */
+		if (HackKeysOn() && !KeyMouseEnabled && !KeyPressed())
+			HackKeyActions(0, 1);
 		if (PollKeyToGlobalDiscarding()) {
 			int16_t key = GetPolledKey();
 			uint8_t stats = 1;
@@ -515,6 +521,8 @@ void ItemDialogInputLoop()
 			uint8_t done;
 			int16_t n;
 
+			if (HackKeysOn() && HackKeyActions(key, 1))
+				key = 0;
 			switch (key) {
 			case 'I':
 			case 'i':
@@ -898,6 +906,55 @@ void RemoveItemDialog(objref obj)
 	CloseItemDialog(obj);
 }
 
+/* UltimaHacks' processSliderInput: Up the most, Down the least, Left and Right a step (five
+ * with Shift), Enter accepts. GUMP_REDRAW, GUMP_CLOSE, or 0 for no key. */
+static uint8_t HackSliderKey(SliderGump *box)
+{
+	int16_t steps = GetLeftAndRightShiftStatus() ? 5 : 1;
+
+	if (!PollKeyToGlobalDiscarding())
+		return 0;
+	switch (GetPolledKey()) {
+	case 0x148:
+		box->value = box->maximum;
+		return GUMP_REDRAW;
+	case 0x150:
+		box->value = box->minimum;
+		return GUMP_REDRAW;
+	case 0x14B:
+		while (steps--)
+			box->stepDown();
+		return GUMP_REDRAW;
+	case 0x14D:
+		while (steps--)
+			box->stepUp();
+		return GUMP_REDRAW;
+	case 13:
+		return GUMP_CLOSE;
+	}
+	return 0;
+}
+
+void HackCycleItemDialogs(int16_t direction)
+{
+	GumpNode *node;
+	Gump *dialog;
+
+	if (!InGumpMode())
+		return;
+	if (direction > 0)
+		node = OpenItemDialogsList.head ? (GumpNode *) OpenItemDialogsList.head->next : 0;
+	else
+		node = (GumpNode *) OpenItemDialogsList.tail;
+	if (!node)
+		return;
+	dialog = node->dialog;
+	SetMouseCursorPosition((dialog->bounds.x + dialog->bounds.x1) / 2,
+		(dialog->bounds.y + dialog->bounds.y1) / 2);
+	OpenItemDialogsList.bringToFront(node);
+	RedrawDialogs();
+}
+
 int16_t RunSliderGump(int16_t low, int16_t high, int16_t increment, int16_t initial, int16_t x, int16_t y)
 {
 	uint8_t result = 0;
@@ -909,12 +966,21 @@ int16_t RunSliderGump(int16_t low, int16_t high, int16_t increment, int16_t init
 	box.paint(&Viewport);
 	SetFixedPalette(0);
 	CopyFrameBuffer();
-	GameInput.enableKeyboardMouse();
+	/* UltimaHacks: with the dialog keys the slider takes keys, not key-mouse */
+	if (!plat_hack(HACK_DIALOG_KEYS))
+		GameInput.enableKeyboardMouse();
 	while (result != GUMP_CLOSE) {
 		plat_yield();
 		UpdateAndCopyMouseState(&state);
 		if (state.clicked()) {
 			result = box.handle(&state);
+			if (result == GUMP_REDRAW) {
+				box.paint(&Viewport);
+				CopyFrameBuffer();
+			}
+		} else if (plat_hack(HACK_RIGHT_CLICK_CLOSE) && state.pressed(2)) {
+			result = GUMP_CLOSE;
+		} else if (plat_hack(HACK_DIALOG_KEYS) && !KeyMouseEnabled && (result = HackSliderKey(&box)) != 0) {
 			if (result == GUMP_REDRAW) {
 				box.paint(&Viewport);
 				CopyFrameBuffer();

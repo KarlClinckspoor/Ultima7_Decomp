@@ -6,8 +6,8 @@ const char hack_game_title[] = "Ultima VII Part Two: Serpent Isle";
 
 const hack_info hack_table[] = {
 	{HACK_KEEP_MOVING, "keep-moving", "Keep moving", "q keeps the Avatar walking",
-		"q (or Q) keeps the Avatar moving toward the pointer's direction without holding a "
-		"button. Press it again to walk, run, sprint, then stop; any move or click stops it.",
+		"q sets the Avatar walking the way it faces; q again runs, sprints, stops (Q goes "
+		"back). The arrows or the right button steer; any other key stops it.",
 		HACK_KIND_CONTROLS},
 	{HACK_TARGET_KEYS, "target-keys", "Target keys", "while targeting: t r g a cycle",
 		"While targeting with the crosshairs (t): t cycles people, r usable items, g items to "
@@ -25,9 +25,9 @@ const hack_info hack_table[] = {
 		"k unlocks with the right key, f feeds, m the map, b spellbook, p lockpicks, w watch, "
 		"x sextant, g abacus (counts gold), j the Serpent Jawbone; also with dialogs open.",
 		HACK_KIND_CONTROLS},
-	{HACK_KEYS_IN_DIALOGS, "keys-in-dialogs", "Keys in dialogs", "game keys also with inventories open",
-		"The game's keys (a audio, c combat, h hand, s save, v version, Alt+X exit, i, z) "
-		"also work while inventories or stats are open, instead of only in the world.",
+	{HACK_KEYS_IN_DIALOGS, "keys-in-dialogs", "Keys in dialogs", "a h s v Alt+X with inventories open",
+		"The game's keys a (audio), h (mouse hand), s (save), v (version) and Alt+X (quit) "
+		"also work while inventories or stats are open, not only in the world.",
 		HACK_KIND_CONTROLS},
 	{HACK_DIALOG_KEYS, "dialog-keys", "Dialog keys", "Tab, Esc, i, z and number keys",
 		"Tab cycles open inventories, Esc closes them, i and z open the next member's "
