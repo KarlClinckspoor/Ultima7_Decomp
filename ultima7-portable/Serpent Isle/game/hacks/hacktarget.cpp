@@ -267,12 +267,16 @@ static void AttackWithSubject(objref target, objref subject)
 	Npc_setTarget(&attacker, Item_getNpcNumber(&target), 1);
 }
 
+/* set when a key ended the picking, so the t key does not then use the spot at the pointer */
+static uint8_t KeyFinished;
+
 /* Ends the picking: picked is what was chosen, or 0. */
 static uint8_t Finish(objref *picked, objref item)
 {
 	EraseLabel();
 	Mode = MODE_NONE;
 	*picked = item;
+	KeyFinished = 1;
 	return 1;
 }
 
@@ -290,8 +294,16 @@ uint8_t HackTargetSelectKey(uint16_t key, objref keyItem, objref *picked, uint8_
 	if (!keyItem.valid()) {
 		if (!plat_hack(HACK_TARGET_KEYS))
 			return 0;
-		if (key == 27)
+		if (key == 27) {
+			/* the game's own picks (a spell's target) can't be called off: it would use the
+			 * spot under the pointer; Esc only clears the choice there */
+			if (!HackSelectingForTarget) {
+				EraseLabel();
+				Mode = MODE_NONE;
+				return 0;
+			}
 			return Finish(picked, objref(0));
+		}
 		if (key != 13) {
 			switch (key) {
 			case 'a': case 'A': mode = MODE_ANY; break;
@@ -401,9 +413,11 @@ uint8_t HackSelectByKey(objref *picked, uint8_t continuing)
 	if (PendingKey != 0) {
 		key = PendingKey;
 		PendingKey = 0;
-	} else if (KeyPressed())
+	} else if (!KeyMouseEnabled && KeyPressed()) {
+		/* with the keyboard mouse on, the keys move the pointer; it hands over the picking
+		 * keys (HackTakePickingKey) */
 		key = PollKey(1);
-	else
+	} else
 		return 0;
 	/* a member or their pack; their stats mean nothing here */
 	if (HackItemForKey(key, &item, &stats)
@@ -421,10 +435,27 @@ void HackTarget(void)
 	int16_t z;
 
 	HackSelectingForTarget = 1;
+	KeyFinished = 0;
 	HavePlayerSelect(&picked, &x, &y, &z);
 	HackSelectingForTarget = 0;
-	if (picked.valid())
-		Use(&picked, Coord(0), Coord(0), 0);
+	/* as Serpent Isle's own t: a click on a spot uses the spot (a readied spell in combat);
+	 * a key that ended the picking chose what to do itself */
+	if (!picked.valid() && KeyFinished) {
+		/* nothing to use */
+	} else if (!GameInput.isGumpMode()) {
+		Use(&picked, x, y, z);
+	} else if (picked.valid() && Item_canBeOpened(picked)) {
+		/* in the dialogs already: open it among them, as a click there would */
+		DisplayItemDialog(picked, 0);
+	} else {
+		/* as the dialog loop uses an item, so that using it starts no second dialog loop */
+		uint8_t savedState = DialogState;
+
+		DialogState = DIALOG_USING;
+		Use(&picked, x, y, z);
+		if (DialogState != DIALOG_DONE)
+			DialogState = savedState;
+	}
 	if (GameInput.isGumpMode()) {
 		UpdateOpenInventoryDialogs(1);
 		RedrawDialogs();
@@ -447,6 +478,7 @@ extern "C" void ResetHacktargetGlobals(void)
 	HackSelectingForTarget = 0;
 	HackPicking = 0;
 	PendingKey = 0;
+	KeyFinished = 0;
 	Mode = MODE_NONE;
 	ResultCount = 0;
 	Selected = 0;

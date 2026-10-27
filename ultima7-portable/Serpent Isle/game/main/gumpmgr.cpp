@@ -161,7 +161,7 @@ void StartNumberedDialog(int8_t number)
 	if (number != DIALOG_PICK) {
 		SelectMouseCursor(0);
 		/* UltimaHacks: key-mouse would eat the keys until the mouse moved; Space starts it */
-		if (!HackKeysOn())
+		if (!HackKeysChangeInput())
 			GameInput.enableKeyboardMouse();
 		SetFixedPalette(0);
 	}
@@ -254,6 +254,9 @@ void RedrawDialogs()
 	CopyFrameBuffer();
 }
 
+/* port only: the Shift state the dialogs were last drawn with (cast-by-key) */
+static uint8_t HackShiftShown;
+
 void ItemDialogInputLoop()
 {
 	objref selected;
@@ -270,6 +273,16 @@ void ItemDialogInputLoop()
 		/* UltimaHacks: the keys go to the switches first (and casting sees no key, too) */
 		if (HackKeysOn() && !KeyMouseEnabled && !KeyPressed())
 			HackKeyActions(0, 1);
+		/* port only: cast-by-key's spellbook shows the runes while Shift is held, so it is
+		 * drawn again when Shift changes */
+		if (plat_hack(HACK_CAST_BY_KEY)) {
+			uint8_t shift = GetLeftAndRightShiftStatus() != 0;
+
+			if (shift != HackShiftShown) {
+				HackShiftShown = shift;
+				RedrawDialogs();
+			}
+		}
 		if (PollKeyToGlobalDiscarding()) {
 			int16_t key = GetPolledKey();
 			uint8_t stats = 1;
@@ -758,6 +771,7 @@ int16_t GetDialogMemoryNeeded()
 
 extern "C" void ResetGumpmgrGlobals(void)
 {
+	HackShiftShown = 0;
 	memset(PaperdollPositions, 0, sizeof(PaperdollPositions));
 	WorldArea = 0;
 	OpenSaveDialog = 0;

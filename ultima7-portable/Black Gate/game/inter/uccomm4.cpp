@@ -136,15 +136,25 @@ void UC_GameMinute(Value *args, Value *ret)
 /* The day a usecode timer counts by: the day of the week, so a timer set in an earlier week
  * reads wrong (Jaana's healing never comes back); UltimaHacks' timer-fix counts every day, as
  * Serpent Isle does. */
-static int16_t TimerDay(GameTimer &timer)
+static int32_t TimerDay(GameTimer &timer)
 {
-	return plat_hack(HACK_TIMER_FIX) ? (int16_t) timer.days : (int16_t) timer.getDay();
+	return plat_hack(HACK_TIMER_FIX) ? (int32_t) timer.days : (int16_t) timer.getDay();
 }
 
 /* 0x65: hours since usecode timer index was set */
 void UC_GetClock(Value *args, Value *ret)
 {
 	int16_t index = ARG(args - 1, 1);
+
+	if (plat_hack(HACK_TIMER_FIX)) {
+		/* whole days, counted wide enough for any game, and at most what usecode can hold */
+		int32_t now = GameTime.getHour() + (int32_t) TimerDay(GameTime) * 24;
+		int32_t saved = UsecodeTimers[index].getHour() + (int32_t) TimerDay(UsecodeTimers[index]) * 24;
+		int32_t hours = now - saved;
+
+		ret->appendInt((int16_t) (hours > INT16_MAX ? INT16_MAX : hours < INT16_MIN ? INT16_MIN : hours));
+		return;
+	}
 	int16_t now = GameTime.getHour() + TimerDay(GameTime) * 24;
 	int16_t saved = UsecodeTimers[index].getHour() + TimerDay(UsecodeTimers[index]) * 24;
 

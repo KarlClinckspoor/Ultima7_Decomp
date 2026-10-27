@@ -23,6 +23,9 @@ extern const uint8_t Mt32MusicVolumes[MUSIC_TRACK_COUNT];
 extern const uint8_t AdlibMusicVolumes[MUSIC_TRACK_COUNT];
 extern const uint8_t Mt32SfxVolumes[SFX_COUNT];
 extern const uint8_t AdlibSfxVolumes[SFX_COUNT];
+/* The tables' volumes, lowered for a few loud sounds with UltimaHacks' quiet-sounds on. */
+int16_t Mt32SfxVolume(uint8_t number);
+int16_t AdlibSfxVolume(uint8_t number);
 extern int16_t AdlibPort, RolandArgument;
 extern uint8_t MusicResume, BackgroundMusicDue, SfxEnabled, MusicEnabled;
 extern uint8_t MusicChangeDue, RequestedMusic, SpecialMusicPlaying;

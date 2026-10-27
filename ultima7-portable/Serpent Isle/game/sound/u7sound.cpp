@@ -62,17 +62,31 @@ static const uint8_t QuietSfxVolumes[][3] = {
 	{129, 80, 100},                                 /* sleep or poison field (AdLib was 160) */
 };
 
-/* An effect's base volume on the playing device. */
-static int16_t SfxBaseVolume(uint8_t number)
+/* A sound's base volume on each synth: the tables, or with quiet-sounds on Glassmyer's
+ * lower ones for the loud sounds, wherever the game reads them. */
+int16_t Mt32SfxVolume(uint8_t number)
 {
 	if (plat_hack(HACK_QUIET_SOUNDS)) {
 		for (uint16_t i = 0; i < sizeof QuietSfxVolumes / sizeof QuietSfxVolumes[0]; i++)
 			if (QuietSfxVolumes[i][0] == number)
-				return QuietSfxVolumes[i][MusicDevice == MUSIC_DEVICE_MT32 ? 1 : 2];
+				return QuietSfxVolumes[i][1];
 	}
-	if (MusicDevice == MUSIC_DEVICE_MT32)
-		return Mt32SfxVolumes[number];
+	return Mt32SfxVolumes[number];
+}
+
+int16_t AdlibSfxVolume(uint8_t number)
+{
+	if (plat_hack(HACK_QUIET_SOUNDS)) {
+		for (uint16_t i = 0; i < sizeof QuietSfxVolumes / sizeof QuietSfxVolumes[0]; i++)
+			if (QuietSfxVolumes[i][0] == number)
+				return QuietSfxVolumes[i][2];
+	}
 	return AdlibSfxVolumes[number];
+}
+
+static int16_t SfxBaseVolume(uint8_t number)
+{
+	return MusicDevice == MUSIC_DEVICE_MT32 ? Mt32SfxVolume(number) : AdlibSfxVolume(number);
 }
 
 int16_t AdlibPort = 0x388;

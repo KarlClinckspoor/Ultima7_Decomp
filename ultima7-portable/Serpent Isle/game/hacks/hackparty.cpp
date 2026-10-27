@@ -72,11 +72,9 @@ static objref FindPartyItemToOpen(int16_t type)
 static int16_t MemberForKey(uint16_t key, uint8_t *shift, uint8_t *alt)
 {
 	*shift = *alt = 0;
-	if (key >= HACK_KEY_F1 && key < HACK_KEY_F1 + 8) {
-		if (CheatsEnabled)
-			return -1;
+	/* (in the world, while the cheat keys are on, HackKeyActions leaves F1-F8 to them) */
+	if (key >= HACK_KEY_F1 && key < HACK_KEY_F1 + 8)
 		return (int16_t) (key - HACK_KEY_F1);
-	}
 	if (key >= HACK_KEY_SHIFT_F1 && key < HACK_KEY_SHIFT_F1 + 8) {
 		*shift = 1;
 		return (int16_t) (key - HACK_KEY_SHIFT_F1);
@@ -200,15 +198,22 @@ uint8_t HackDragKey(void)
 {
 	uint8_t shift, alt;
 	uint16_t key;
+	int16_t first;
 	objref item;
 	uint8_t stats;
 
 	/* key-mouse moves the pointer with the keys */
 	if (!plat_hack(HACK_PARTY_KEYS) || KeyMouseEnabled || !KeyPressed())
 		return 0;
-	key = PollKey(1);
-	if (MemberForKey(key, &shift, &alt) < 0 || alt || !HackItemForKey(key, &item, &stats))
+	/* one key, the rest left typed as they were; a key that is not a party key goes back
+	 * (only an extended one, an arrow or the like, is lost) */
+	first = ReadKey();
+	key = first != 0 ? (uint16_t) first : (uint16_t) (ReadKey() + 0x100);
+	if (MemberForKey(key, &shift, &alt) < 0 || alt || !HackItemForKey(key, &item, &stats)) {
+		if (first != 0)
+			UnreadKey(first);
 		return 0;
+	}
 	DropDestination = item;
 	return 1;
 }

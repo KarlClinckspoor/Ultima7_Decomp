@@ -10,14 +10,14 @@ const hack_info hack_table[] = {
 		"back). The arrows or the right button steer; any other key stops it.",
 		HACK_KIND_CONTROLS},
 	{HACK_TARGET_KEYS, "target-keys", "Target keys", "t targets; t r g a cycle, Enter acts",
-		"t targets with crosshairs, as in Serpent Isle. While picking: t r g a cycle people, "
-		"usable things, things to take or all (Shift: back); Enter talks, uses, takes or "
-		"attacks; Fn has that member do it; Esc cancels.",
+		"t targets with crosshairs (as in SI). Picking: t r g a cycle people, "
+		"usable things, things to take, all (Shift: back); Enter talks, uses, takes, "
+		"attacks; Fn: that member does it; Esc cancels (a spell's pick: clears).",
 		HACK_KIND_CONTROLS},
 	{HACK_PARTY_KEYS, "party-keys", "Party keys", "F1-F8 pick a party member",
 		"F1-F8 open the Nth party member, Shift+Fn their backpack, Alt+Fn their stats; when "
 		"a target is asked for, Fn picks them, and while dragging, gives them the item. "
-		"With the cheat keys on, F1-F8 alone stay cheats.",
+		"With the cheat keys on, F1-F8 alone stay cheats in the world.",
 		HACK_KIND_CONTROLS},
 	{HACK_CAST_BY_KEY, "cast-by-key", "Cast by key", "/ then rune letters and Enter",
 		"/ starts a spell: type its runes' letters, Backspace takes one off, Enter (or a "

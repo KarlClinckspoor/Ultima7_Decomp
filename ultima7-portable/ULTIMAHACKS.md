@@ -22,14 +22,15 @@ before.
 
 Keys are as the game reads them; "Fn" is F1-F8. While the game's cheat keys are on (`--cheat`,
 or Alt+\ with `cheat-toggle`), a key the cheats use keeps its cheat meaning. With any of the key
-switches on, as in UltimaHacks, keys typed while the Avatar takes a step are kept rather than
-dropped, and opening a dialog no longer starts key-mouse mode.
+switches on but `controls-help` and `cheat-toggle`, as in UltimaHacks, keys typed while the
+Avatar takes a step are kept rather than dropped, and opening a dialog no longer starts key-mouse
+mode.
 
 | Switch | Games | What it does |
 | --- | --- | --- |
 | `keep-moving` | both | `q` sets the Avatar walking the way it faces; `q` again runs, sprints, then stops (`Q` goes back a speed). The arrows or the right button steer; any other key stops it. |
-| `target-keys` | both | BG: `t` targets with crosshairs, as Serpent Isle does. While picking a target: `t` cycles people, `r` usable things, `g` things to take, `a` everything (Shift goes back), with the choice named over it; Enter talks, uses, takes or attacks; Fn has that party member do it; Esc cancels. |
-| `party-keys` | both | Fn opens the Nth party member's inventory, Shift+Fn their backpack, Alt+Fn their stats. Where the game asks for a target, Fn picks that member (talk, feed, a spell's target, `t` then `g` then Fn). Fn while dragging an item gives it to them. UltimaHacks used the number keys; here those keep walking. |
+| `target-keys` | both | BG: `t` targets with crosshairs, as Serpent Isle does. While picking a target: `t` cycles people, `r` usable things, `g` things to take, `a` everything (Shift goes back), with the choice named over it; Enter talks, uses, takes or attacks; Fn has that party member do it; Esc cancels `t` (when the game itself asked for a target, as a spell does, Esc only clears the choice: the game would otherwise use the spot under the pointer). A click on open ground after `t` uses that spot, as Serpent Isle's own `t` does (a readied spell in combat). |
+| `party-keys` | both | Fn opens the Nth party member's inventory, Shift+Fn their backpack, Alt+Fn their stats. Where the game asks for a target, Fn picks that member (talk, feed, a spell's target, `t` then `g` then Fn). Fn while dragging an item gives it to them. UltimaHacks used the number keys; here those keep walking. While the cheat keys are on, F1-F8 alone stay cheats in the world. |
 | `cast-by-key` | both | `/` starts a spell; type its runes' letters (SI: `F` for Frio), Backspace removes one, Enter or a short pause casts it from a spellbook the party carries, Esc gives up. Hold Shift over a spellbook to see each spell's runes. |
 | `item-keys` | both | `k` the key for a door or chest you pick (SI: the key ring first), `f` food, `m` the map, `b` a spellbook, `p` lockpicks, `w` the watch, `x` the sextant, `g` the abacus (counts the party's gold); BG `o` the Orb of the Moons, SI `j` the Serpent Jawbone. Items are used from any member's pack, also with dialogs open, but not in combat. What such an item says shows over its owner. |
 | `keys-in-dialogs` | both | `a` (audio), `h` (mouse hand), `s` (save), `v` (version) and Alt+X (quit) also work while inventories or stats are open. |
@@ -42,7 +43,7 @@ dropped, and opening a dialog no longer starts key-mouse mode.
 | `dark-conversation` | both | The world is darkened behind conversations. |
 | `dark-path-labels` | SI | The Dark Path's map names the destination of each serpent tooth the party holds. |
 | `quiet-sounds` | both | BG: fires and magic weapons' hum silent, surf and night chirping rarer and softer, nearby sounds quieter. SI: fire, energy fields, surf and sleep or poison fields softer. Both silence the fire sword and firedoom staff, as `--quiet-weapons` does. |
-| `controls-help` | both | Alt+K lists the game's keys and clicks, then those of the switches that are on. |
+| `controls-help` | both | Alt+K lists the game's keys and clicks, then those of the switches that are on. In Serpent Isle Alt+K no longer opens the key ring (`k` still does). |
 | `timer-fix` | BG | Usecode timers counted only the day of the week, so a wait begun in an earlier week (Jaana's healing) could last forever; they count whole days, as Serpent Isle's do. |
 | `party-over-six` | SI | Combat status with more than six in the party ended the game with an error; the Avatar says so instead. |
 | `cheat-toggle` | both | Alt+\ turns the cheat keys on and off. |

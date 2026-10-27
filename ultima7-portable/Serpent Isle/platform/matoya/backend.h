@@ -38,14 +38,14 @@ MTY_Key keys_for_char(char c);
 MTY_Size backend_view_size(void);
 
 /* The hacks menu reads the window's events itself while it is open. */
-enum { MENU_KEY, MENU_CLICK, MENU_WHEEL };
+enum { MENU_KEY, MENU_CLICK };
 typedef struct {
 	uint8_t kind;
 	MTY_Key key;
 	MTY_Mod mod;
-	int16_t x, y;            /* a click: the mouse position, 640x200; a wheel: its turn */
+	int16_t x, y;            /* a click: the mouse position, 640x200 */
 } menu_input;
-/* Takes the next key press, left click or wheel turn from the window's queue; false when
+/* Takes the next key press or left click from the window's queue; false when
  * there is none. Game thread, while the menu is open. */
 bool events_menu_poll(menu_input *in);
 

@@ -431,10 +431,14 @@ void PollAndProcessKey(uint8_t *steps)
 			plat_yield();
 	if (!AvatarDontMove) {
 		/* UltimaHacks: with a key switch on, each key goes to the switches first */
-		if (HackKeysOn())
+		if (HackKeysChangeInput())
 			HackPollAndTranslateKey(&key, &mouseX, &mouseY, steps);
-		else
+		else {
 			PollKeyAndTranslateWithMouse(&key, &mouseX, &mouseY);
+			/* Alt+K and Alt+\ alone change nothing else about the keys */
+			if (HackKeysOn() && HackKeyActions(key, 0))
+				key = 0;
+		}
 		ProcessKey(key, mouseX, mouseY, steps);
 	}
 }

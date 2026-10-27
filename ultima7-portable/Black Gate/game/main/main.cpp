@@ -76,7 +76,7 @@ void WaitForFrameTime(void)
 void RunGameStep(void)
 {
 	/* UltimaHacks keep keys typed while the Avatar steps; they are read after the steps */
-	if (!HackKeysOn())
+	if (!HackKeysChangeInput())
 		FlushKeyboard();
 	SetPointerZ(Item_getZ(&AvatarRef));
 	if (ShowAvatarLocation)

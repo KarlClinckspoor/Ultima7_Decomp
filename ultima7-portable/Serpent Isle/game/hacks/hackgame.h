@@ -35,8 +35,12 @@ uint8_t HackCastByKey(uint16_t key, uint8_t inDialogs);   /* hackcast.cpp */
 
 /* hackkeys.cpp */
 /* True when a switch that takes keys is on: the world and dialog loops then offer each key to
- * HackKeyActions, and dialogs no longer start in key-mouse mode. */
+ * HackKeyActions. */
 uint8_t HackKeysOn(void);
+/* True when one is on that needs UltimaHacks' input changes, all but controls-help and
+ * cheat-toggle: the world's keys go through HackPollAndTranslateKey, keys typed while the
+ * Avatar steps are kept, and dialogs no longer start in key-mouse mode. */
+uint8_t HackKeysChangeInput(void);
 struct objref;
 /* Opens an item's inventory (stats nonzero: an NPC's stats) as the I and Z keys do: in the
  * dialogs already open, or starting the dialog loop when there are none. */

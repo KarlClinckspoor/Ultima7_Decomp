@@ -341,9 +341,7 @@ void hacks_menu_run(void)
 			}
 			continue;
 		}
-		if (in.kind == MENU_WHEEL) {
-			selected += in.y > 0 ? -1 : 1;
-		} else if (in.kind == MENU_KEY) {
+		if (in.kind == MENU_KEY) {
 			switch (in.key) {
 			case MTY_KEY_ESCAPE: case MTY_KEY_F11:
 				open = false;

@@ -14,7 +14,7 @@
 #define MOUSE_WIDTH 640
 #define MOUSE_HEIGHT 200
 
-enum { EVENT_KEY, EVENT_MOVE, EVENT_BUTTON, EVENT_FOCUS_LOST, EVENT_WHEEL };
+enum { EVENT_KEY, EVENT_MOVE, EVENT_BUTTON, EVENT_FOCUS_LOST };
 
 typedef struct {
 	uint8_t kind;
@@ -139,8 +139,9 @@ static uint16_t main_block_word(uint8_t scan, bool shift, bool ctrl, bool alt, b
 		/* Alt-1 .. Alt-= are 0x78 .. 0x83. */
 		if (scan >= 0x02 && scan <= 0x0D)
 			return word(scan + 0x76, 0);
-		/* Alt-\, as the AT keyboard BIOS gave it: UltimaHacks' cheat toggle */
-		if (c == '\\')
+		/* Alt-\, as the AT keyboard BIOS gave it, for UltimaHacks' cheat toggle only: the
+		 * game never saw it, and some of its key loops take any key */
+		if (c == '\\' && plat_hack(HACK_CHEAT_TOGGLE))
 			return word(scan, 0);
 		return c == ' ' ? word(scan, ' ') : 0;
 	}
@@ -386,13 +387,6 @@ void events_push(const MTY_Event *event, MTY_Size view)
 			return;
 		e.kind = EVENT_FOCUS_LOST;
 		break;
-	case MTY_EVENT_SCROLL:
-		/* for the hacks menu only; the game had no wheel */
-		if (event->scroll.y == 0)
-			return;
-		e.kind = EVENT_WHEEL;
-		e.y = event->scroll.y > 0 ? 1 : -1;
-		break;
 	default:
 		return;
 	}
@@ -458,8 +452,6 @@ static void handle(const queued_event *e)
 	case EVENT_FOCUS_LOST:
 		modifiers = 0;
 		break;
-	case EVENT_WHEEL:
-		break;
 	}
 }
 
@@ -485,10 +477,6 @@ bool events_menu_poll(menu_input *in)
 			in->kind = MENU_CLICK;
 			in->x = mouse_x;
 			in->y = mouse_y;
-			found = true;
-		} else if (e.kind == EVENT_WHEEL) {
-			in->kind = MENU_WHEEL;
-			in->y = e.y;
 			found = true;
 		}
 	}

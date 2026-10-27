@@ -63,6 +63,13 @@ uint8_t HackKeysOn(void)
 		|| plat_hack(HACK_CHEAT_TOGGLE);
 }
 
+uint8_t HackKeysChangeInput(void)
+{
+	return plat_hack(HACK_KEEP_MOVING) || plat_hack(HACK_TARGET_KEYS) || plat_hack(HACK_PARTY_KEYS)
+		|| plat_hack(HACK_CAST_BY_KEY) || plat_hack(HACK_ITEM_KEYS) || plat_hack(HACK_KEYS_IN_DIALOGS)
+		|| plat_hack(HACK_DIALOG_KEYS) || plat_hack(HACK_KEY_MOUSE_KEYS);
+}
+
 static uint8_t InDialogMode(void)
 {
 	return DialogState != 0 && DialogState != DIALOG_DONE;

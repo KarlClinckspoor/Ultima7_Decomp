@@ -44,14 +44,21 @@ struct Caption : Control {
 	uint8_t handle(MouseState *);
 };
 
+/* The picture's shape and frame, by BarkTexts slot: ShapeCaption adds no members, so that
+ * deleting it as a Caption, as the dialogs do, frees what was allocated. */
+static int16_t CaptionShapes[10], CaptionFrames[10];
+
 struct ShapeCaption : Caption {
-	int16_t shape, frame;
 	void draw(View *target)
 	{
-		if (!Timer_hasFinished(&delay))
-			ShapeManager_draw(&gShapeManager, target, x, y, shape, frame, 0, 0);
+		for (int16_t i = 0; i < 10; i++) {
+			if (BarkTexts[i] == this && !Timer_hasFinished(&delay))
+				ShapeManager_draw(&gShapeManager, target, x, y, CaptionShapes[i],
+					CaptionFrames[i], 0, 0);
+		}
 	}
 };
+static_assert(sizeof(ShapeCaption) == sizeof(Caption), "deleted as a Caption");
 
 /* "name: 1.2", "name: 1.2 (contents: 3.4)", "name: 1.2 (contents: 3.4 of 5.6)", or
  * "name of contents: 3.4"; "" when there is nothing to say. */
@@ -116,8 +123,8 @@ static void ShowContent(objref item, uint8_t inDialogs, int16_t x, int16_t y)
 				return;
 			caption->x = x;
 			caption->y = y;
-			caption->shape = shape;
-			caption->frame = frame;
+			CaptionShapes[i] = shape;
+			CaptionFrames[i] = frame;
 			Timer_set(&caption->delay, INT32_C(40));
 			BarkTexts[i] = caption;
 			return;

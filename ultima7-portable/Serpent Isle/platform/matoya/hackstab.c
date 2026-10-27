@@ -10,14 +10,14 @@ const hack_info hack_table[] = {
 		"back). The arrows or the right button steer; any other key stops it.",
 		HACK_KIND_CONTROLS},
 	{HACK_TARGET_KEYS, "target-keys", "Target keys", "while targeting: t r g a cycle",
-		"While picking with the crosshairs (t, or a spell's target): t r g a cycle people, "
-		"usable things, things to take or all (Shift: back); Enter talks, uses, takes or "
-		"attacks; Fn has that member do it; Esc cancels.",
+		"Picking with the crosshairs (t, a spell's target): t r g a cycle people, "
+		"usable things, things to take, all (Shift: back); Enter talks, uses, takes, "
+		"attacks; Fn: that member does it; Esc cancels (a spell's pick: clears).",
 		HACK_KIND_CONTROLS},
 	{HACK_PARTY_KEYS, "party-keys", "Party keys", "F1-F8 pick a party member",
 		"F1-F8 open the Nth party member, Shift+Fn their backpack, Alt+Fn their stats; when "
 		"a target is asked for, Fn picks them, and while dragging, gives them the item. "
-		"With the cheat keys on, F1-F8 alone stay cheats.",
+		"With the cheat keys on, F1-F8 alone stay cheats in the world.",
 		HACK_KIND_CONTROLS},
 	{HACK_CAST_BY_KEY, "cast-by-key", "Cast by key", "/ then rune letters and Enter",
 		"/ starts a spell: type its runes' letters (F: Frio), Backspace takes one off, Enter (or a "
@@ -67,7 +67,8 @@ const hack_info hack_table[] = {
 		"sword and firedoom staff, as --quiet-weapons does.",
 		HACK_KIND_PRESENTATION},
 	{HACK_CONTROLS_HELP, "controls-help", "Controls help", "Alt+K lists the keys",
-		"Alt+K shows the keys and clicks of the game and of the switches that are on.",
+		"Alt+K shows the keys and clicks of the game and of the switches that are on. Alt+K no "
+		"longer opens the key ring; k still does.",
 		HACK_KIND_CONTROLS},
 	{HACK_PARTY_OVER_SIX, "party-over-six", "Party over six", "no crash on combat status with 7+",
 		"Opening combat status with more than six in the party ended the game with an error. "

@@ -75,7 +75,7 @@ void UpdateContinuousSounds()
 		if (ContinuousSoundVolume[i] != volume) {
 			if (ContinuousSoundVolume[i] == 0) {
 				baseVolume = (uint8_t)(MusicDevice == MUSIC_DEVICE_MT32 ?
-					Mt32SfxVolumes[sound] : AdlibSfxVolumes[sound]);
+					Mt32SfxVolume(sound) : AdlibSfxVolume(sound));
 				PlaySfx(sound, baseVolume, 64);
 				SetSfxVolume(sound, baseVolume, volume);
 			} else if (volume == 0)
@@ -182,11 +182,11 @@ void PlayItemAmbientSound(uint16_t type, int16_t frame, int16_t dx, int16_t dy)
 	if (sound != SFX_NONE) {
 		int16_t volume;
 		if (MusicDevice == MUSIC_DEVICE_MT32) {
-			volume = Mt32SfxVolumes[sound] - distance;
+			volume = Mt32SfxVolume(sound) - distance;
 			if (volume < 10)
 				return;
 		} else {
-			volume = AdlibSfxVolumes[sound] - distance;
+			volume = AdlibSfxVolume(sound) - distance;
 			if (volume < 30)
 				return;
 		}
@@ -234,10 +234,10 @@ void PlaySoundAt(uint8_t sound, CellCoord x, CellCoord y)
 	dx = GetDelta(x, Item_getX(AvatarRef));
 	dy = GetDelta(y, Item_getY(AvatarRef));
 	if (MusicDevice == MUSIC_DEVICE_MT32) {
-		volume = Mt32SfxVolumes[sound] - abs(dx) * 3 - abs(dy) * 3;
+		volume = Mt32SfxVolume(sound) - abs(dx) * 3 - abs(dy) * 3;
 		pan = 64 - dx * 2;
 	} else {
-		volume = AdlibSfxVolumes[sound] - abs(dx) * 2 - abs(dy) * 2;
+		volume = AdlibSfxVolume(sound) - abs(dx) * 2 - abs(dy) * 2;
 		pan = 64;
 	}
 	if (volume >= 0) {
@@ -253,10 +253,10 @@ extern "C" void PlaySoundAtItem(uint8_t sound, ItemId object)
 		dx = GetDelta(Item_getX(object), Item_getX(AvatarRef));
 		dy = GetDelta(Item_getY(object), Item_getY(AvatarRef));
 		if (MusicDevice == MUSIC_DEVICE_MT32) {
-			volume = Mt32SfxVolumes[sound] - abs(dx) * 3 - abs(dy) * 3;
+			volume = Mt32SfxVolume(sound) - abs(dx) * 3 - abs(dy) * 3;
 			pan = 64 - dx * 2;
 		} else {
-			volume = AdlibSfxVolumes[sound] - abs(dx) * 2 - abs(dy) * 2;
+			volume = AdlibSfxVolume(sound) - abs(dx) * 2 - abs(dy) * 2;
 			pan = 64;
 		}
 		if (volume < 0)
