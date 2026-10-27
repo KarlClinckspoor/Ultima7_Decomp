@@ -161,6 +161,15 @@ Other environment variables:
 | `U7_AUDIO_DUMP` | write the mixed audio to this file (raw 16-bit stereo, 48 kHz) |
 | `U7_TEST_INPUT` | scripted input for testing, e.g. `"4000 key i; 6000 shot frame.ppm; 7000 quit"` (see `platform/matoya/testinput.c`); the window stays hidden and no sound plays |
 
+## UltimaHacks
+
+John Glassmyer's UltimaHacks, the keyboard and usability features he patched into the DOS game,
+are here as switches, all off until turned on: **F11** (Cmd+, on macOS) opens their menu at any
+time, and the choices are kept in `hacks.cfg` in the game folder. `--hack NAME`, `--no-hack NAME`
+and `--hack list` set them for one run. Among them: keep moving with `q`, party members by F1-F8,
+targeting and casting by key, keys for items, dialogs and conversations, item weights by
+Shift+click, flexible bags and some fixes. See `../ULTIMAHACKS.md` for the full list.
+
 ## Dependencies
 
 The libraries are vendored as plain source at fixed versions (see `../third_party/README.md`), so
