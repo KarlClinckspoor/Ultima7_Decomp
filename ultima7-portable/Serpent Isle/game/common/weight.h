@@ -11,6 +11,8 @@ int16_t GetItemTypeBulk(int16_t type);
 void LoadWgtVol(char *name);
 int16_t DetermineWeightOfContents(objref item);
 int16_t DetermineBulkOfContents(objref item);
+/* The item's bulk: its type's, or with flexible-bags a bag's contents' (UltimaHacks). */
+int16_t DetermineItemBulk(objref item);
 
 extern WeightVolume *TypeWeightVolumes;
 

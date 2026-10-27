@@ -772,6 +772,15 @@ void DumpNpcActivity(objref *npc)
 	} while (cmd != 'X');
 }
 
+/* The cheat menu's clock, "3.5 PM" for 3:05 as shipped; with UltimaHacks' flags-cheat, "3:05 PM". */
+static char *CheatTimeFormat()
+{
+	static char shipped[] = "%s  %2d.%d %s", fixed[] = "%s %d:%02d %s";
+
+	return plat_hack(HACK_FLAGS_CHEAT) ? fixed : shipped;
+}
+
+
 /* the debug menu */
 void ShowDebugMenu(void)
 {
@@ -810,7 +819,7 @@ void ShowDebugMenu(void)
 		PrintInRightPanel(1, 7, "%s %3d%s", GetGameText(5, 125), GameTime.rate, GetGameText(5, 126));
 		PrintInRightPanel(1, 8, "%s\t%3s%s", GetGameText(5, 127), FollowersEnabled ? "Yes" : "No",
 			GetGameText(5, 128));
-		PrintInLeftPanel(1, 0, "%s  %2d.%d %s", GetGameText(5, 129),
+		PrintInLeftPanel(1, 0, CheatTimeFormat(), GetGameText(5, 129),
 			GameTime.getHour() <= 12 ? GameTime.getHour() : GameTime.getHour() - 12,
 			GameTime.getMinute(), GameTime.getHour() < 12 ? "AM" : "PM");
 		PrintInLeftPanel(1, 1, GameVersion);
@@ -900,7 +909,7 @@ void ShowDebugMenu(void)
 			ConsoleShowMessage(GetGameText(5, 141));
 			break;
 		case 'S':
-			PrintInLeftPanel(1, 0, "%s  %2d.%d %s", GetGameText(5, 142),
+			PrintInLeftPanel(1, 0, CheatTimeFormat(), GetGameText(5, 142),
 				GameTime.getHour() <= 12 ? GameTime.getHour() : GameTime.getHour() - 12,
 				GameTime.getMinute(), GameTime.getHour() < 12 ? "AM" : "PM");
 			number = PromptForIntegerWord(GetGameText(5, 143));

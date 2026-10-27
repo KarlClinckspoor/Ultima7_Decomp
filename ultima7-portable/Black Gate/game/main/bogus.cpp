@@ -448,7 +448,7 @@ uint8_t CanCarryWeight(objref container, objref item)
 uint8_t CanHoldBulk(objref container, objref item)
 {
 	if (!HackMoverEnabled) {
-		int16_t addedBulk = GetItemTypeBulk(item.type());
+		int16_t addedBulk = DetermineItemBulk(item);
 		int16_t capacity = GetItemTypeBulk(container.type());
 		int16_t contentsBulk = DetermineBulkOfContents(container);
 		if (addedBulk + contentsBulk >= capacity && capacity != 0)

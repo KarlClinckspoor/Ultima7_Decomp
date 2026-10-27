@@ -8,6 +8,7 @@
 #include "memapi.h"
 #include "npcref.h"
 #include "type.h"
+#include "plat.h"
 
 #define ITEM_TYPE(rec) ((rec)->typeFrame & 0x3ff)
 #define TYPE_CLASS(rec) (gItemTypeInfo[ITEM_TYPE(rec)].typeClass)
@@ -18,6 +19,8 @@
 
 #define GOLD_COIN 644
 #define REAGENT 842
+#define BACKPACK 801
+#define BAG 802
 
 /* weight and bulk of a type */
 struct WeightVolume {
@@ -26,6 +29,8 @@ struct WeightVolume {
 };
 
 WeightVolume *TypeWeightVolumes;
+
+int16_t DetermineItemBulk(objref item);
 
 inline int8_t IsTypeClass(NPCRef r, int16_t typeClass)
 {
@@ -100,11 +105,29 @@ int16_t DetermineBulkOfContents(objref item)
 		objref child = GetContainedItem(&item);
 
 		while (child.valid()) {
-			bulk += GetItemTypeBulk(ITEM_TYPE(ITEM(child.off)));
+			if (plat_hack(HACK_FLEXIBLE_BAGS))
+				bulk += DetermineItemBulk(child);
+			else
+				bulk += GetItemTypeBulk(ITEM_TYPE(ITEM(child.off)));
 			child = child.next();
 		}
 	}
 	return bulk;
+}
+
+/* UltimaHacks' flexible-bags: a bag or backpack takes the room of what is in it, plus an eighth
+ * of its own (at least 1); anything else its type's bulk, as the game always counted. */
+int16_t DetermineItemBulk(objref item)
+{
+	int16_t type = ITEM_TYPE(ITEM(item.off));
+	int16_t own;
+
+	if (!plat_hack(HACK_FLEXIBLE_BAGS) || (type != BACKPACK && type != BAG))
+		return GetItemTypeBulk(type);
+	own = GetItemTypeBulk(type) >> 3;
+	if (own == 0)
+		own = 1;
+	return own + DetermineBulkOfContents(item);
 }
 
 extern "C" void ResetWeightGlobals(void)

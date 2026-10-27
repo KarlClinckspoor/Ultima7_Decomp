@@ -19,6 +19,7 @@
 #include "flags.h"
 #include "debug.h"
 #include "u7event.h"
+#include "cheat.h"
 #include "savegame.h"
 
 #define FLAGS_ERROR(where, line)    FatalError("%s:%s%d", where, __FILE__, line)
@@ -161,10 +162,21 @@ void *GameFlagSet::read(char *name, int16_t *len)
 	return p;
 }
 
-/* the flag the debug screens act on; none */
+/* the flag the debug screens act on: none, as shipped (its prompt was cut, so the cheat menu's
+ * Game Flags could neither show nor set one). UltimaHacks' flags-cheat asks for the number on
+ * the status line; Esc or a number past the flags cancels. */
+static char FlagNumberPrompt[] = "Flag number?";
+
 int16_t GameFlagSet::pick()
 {
-	return -1;
+	int16_t flag;
+
+	if (!plat_hack(HACK_FLAGS_CHEAT))
+		return -1;
+	flag = PromptForIntegerWord(FlagNumberPrompt);
+	if (flag < 0 || flag > count)
+		return -1;
+	return flag;
 }
 
 void GameFlagSet::edit()

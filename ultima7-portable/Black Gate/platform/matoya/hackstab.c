@@ -45,8 +45,8 @@ const hack_info hack_table[] = {
 		"to see the first thing in it.",
 		HACK_KIND_CONTROLS},
 	{HACK_FLEXIBLE_BAGS, "flexible-bags", "Flexible bags", "bags take the room of their contents",
-		"A bag or backpack takes up only as much room as what is in it, so one fits inside "
-		"another more easily.",
+		"A bag or backpack takes up only as much room as what is in it (plus an eighth of its "
+		"own size), so an empty one fits in a pack and bags fit inside one another.",
 		HACK_KIND_GAMEPLAY},
 	{HACK_CONVERSATION_KEYS, "conversation-keys", "Conversation keys", "arrows, Tab, Enter in talk",
 		"In conversations the arrows and Tab move between the answers and Enter, Space or "
@@ -56,8 +56,8 @@ const hack_info hack_table[] = {
 		"The world is darkened behind conversations, so their text is easier to read.",
 		HACK_KIND_PRESENTATION},
 	{HACK_QUIET_SOUNDS, "quiet-sounds", "Quiet sounds", "no crackle of fire swords and the like",
-		"Silences or softens some loud or constant background sounds, such as the crackle "
-		"of the fire sword and the firedoom staff.",
+		"Silences fires (fire sword and firedoom staff too, as --quiet-weapons) and the hum of "
+		"magic weapons; surf and night chirping come rarer and softer; nearby things quieter.",
 		HACK_KIND_PRESENTATION},
 	{HACK_CONTROLS_HELP, "controls-help", "Controls help", "Alt+K lists the keys",
 		"Alt+K shows the keys and clicks of the game and of the switches that are on.",
@@ -70,7 +70,8 @@ const hack_info hack_table[] = {
 		"Alt+\\ turns the cheat keys on or off during play.",
 		HACK_KIND_CHEAT},
 	{HACK_FLAGS_CHEAT, "flags-cheat", "Game flags cheat", "the cheat menu sets game flags",
-		"Restores the cheat menu's choice to set and inspect the game's flags.",
+		"The cheat menu's Game Flags work again: I shows a flag and S sets it, asked for by "
+		"number. The cheat menu's clock also reads 3:05 PM rather than 3.5 PM.",
 		HACK_KIND_CHEAT},
 	{HACK_MUSIC_CHEAT, "music-cheat", "Music cheat", "Alt+6 plays a chosen track",
 		"With the cheat keys on, Alt+6 asks for a music track and plays it, as in Serpent Isle.",

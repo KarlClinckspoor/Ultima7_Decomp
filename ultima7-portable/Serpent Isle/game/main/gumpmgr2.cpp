@@ -3,6 +3,8 @@
  */
 
 #include "u7port.h"
+#include "sprite.h"
+#include "plat.h"
 #include "u7manage.h"
 #include "item.h"
 #include "npcref.h"
@@ -98,6 +100,14 @@ uint8_t DisplayItemDialog(objref obj, uint8_t stats)
 			n = 7;
 		dialog->moveTo(PaperdollPositions[n]->x + 3, PaperdollPositions[n]->y + 3);
 	} else if (!obj.valid()) {
+		/* The gump has room for six and ends the game with an error on a seventh; UltimaHacks'
+		 * party-over-six refuses with a sound and the Avatar saying why instead. */
+		if (plat_hack(HACK_PARTY_OVER_SIX) && PartySize > 6) {
+			PlaySoundSimple(43);    /* can not */
+			SpriteManager_barkOnItem(&gSpriteManager, AvatarRef.off,
+				"Hey, we got more than 6 people in the party!", 5, 15, 0);
+			return 0;
+		}
 		combat = new CombatStatsGump;
 		if (!combat)
 			return 0;

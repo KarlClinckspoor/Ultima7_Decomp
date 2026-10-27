@@ -45,8 +45,8 @@ const hack_info hack_table[] = {
 		"to see the first thing in it.",
 		HACK_KIND_CONTROLS},
 	{HACK_FLEXIBLE_BAGS, "flexible-bags", "Flexible bags", "bags take the room of their contents",
-		"A bag or backpack takes up only as much room as what is in it, so one fits inside "
-		"another more easily.",
+		"A bag or backpack takes up only as much room as what is in it (plus an eighth of its "
+		"own size), so an empty one fits in a pack and bags fit inside one another.",
 		HACK_KIND_GAMEPLAY},
 	{HACK_CONVERSATION_KEYS, "conversation-keys", "Conversation keys", "arrows, Tab, Enter in talk",
 		"In conversations the arrows and Tab move between the answers and Enter, Space or "
@@ -59,8 +59,8 @@ const hack_info hack_table[] = {
 		"The Dark Path's map names the destination of each serpent tooth the party holds.",
 		HACK_KIND_PRESENTATION},
 	{HACK_QUIET_SOUNDS, "quiet-sounds", "Quiet sounds", "no crackle of fire swords and the like",
-		"Silences or softens some loud or constant background sounds, such as the crackle "
-		"of the fire sword and the firedoom staff.",
+		"Softens fire, energy fields, surf and sleep or poison fields, and silences the fire "
+		"sword and firedoom staff, as --quiet-weapons does.",
 		HACK_KIND_PRESENTATION},
 	{HACK_CONTROLS_HELP, "controls-help", "Controls help", "Alt+K lists the keys",
 		"Alt+K shows the keys and clicks of the game and of the switches that are on.",
@@ -73,7 +73,8 @@ const hack_info hack_table[] = {
 		"Alt+\\ turns the cheat keys on or off during play.",
 		HACK_KIND_CHEAT},
 	{HACK_FLAGS_CHEAT, "flags-cheat", "Game flags cheat", "the cheat menu sets game flags",
-		"Restores the cheat menu's choice to set and inspect the game's flags.",
+		"The cheat menu's Game Flags work again: I shows a flag and S sets it, asked for by "
+		"number (the shipped game never asked, so neither did anything).",
 		HACK_KIND_CHEAT},
 };
 

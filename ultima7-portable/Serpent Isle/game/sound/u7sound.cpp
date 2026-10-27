@@ -53,6 +53,28 @@ const uint8_t AdlibSfxVolumes[SFX_COUNT] = {
 	160, 160, 140, 160, 150, 190, 150, 0x88
 };
 
+/* UltimaHacks' quiet-sounds: softer fire, energy field, surf and sleep or poison field, as
+ * {effect, MT-32 volume, AdLib volume}. */
+static const uint8_t QuietSfxVolumes[][3] = {
+	{45, 80, 90}, {46, 80, 90}, {47, 80, 90},       /* fire (AdLib was 150) */
+	{71, 60, 120},                                  /* energy field (was 127, 140) */
+	{109, 80, 80},                                  /* surf (AdLib was 127) */
+	{129, 80, 100},                                 /* sleep or poison field (AdLib was 160) */
+};
+
+/* An effect's base volume on the playing device. */
+static int16_t SfxBaseVolume(uint8_t number)
+{
+	if (plat_hack(HACK_QUIET_SOUNDS)) {
+		for (uint16_t i = 0; i < sizeof QuietSfxVolumes / sizeof QuietSfxVolumes[0]; i++)
+			if (QuietSfxVolumes[i][0] == number)
+				return QuietSfxVolumes[i][MusicDevice == MUSIC_DEVICE_MT32 ? 1 : 2];
+	}
+	if (MusicDevice == MUSIC_DEVICE_MT32)
+		return Mt32SfxVolumes[number];
+	return AdlibSfxVolumes[number];
+}
+
 int16_t AdlibPort = 0x388;
 int16_t RolandArgument = 2;
 uint8_t MusicResume = 0, BackgroundMusicDue = 1;
@@ -363,10 +385,7 @@ extern "C" void PlaySfx(uint8_t number, uint16_t volume, int16_t pan)
 			break;
 		}
 	if (volume == 255)
-		if (MusicDevice == MUSIC_DEVICE_MT32)
-			volume = Mt32SfxVolumes[number];
-		else
-			volume = AdlibSfxVolumes[number];
+		volume = SfxBaseVolume(number);
 	if (found) {
 		int16_t status = AIL_sequence_status(MusicDriver, SfxSequences[i]);
 		if (status != SEQ_PLAYING) {
@@ -457,10 +476,7 @@ void SetSfxVolume(uint8_t number, int16_t volume, int16_t previous)
 		return;
 	for (int16_t i = 0; i < SFX_CHANNELS; i++) {
 		if (SfxNumbers[i] == number) {
-			if (MusicDevice == MUSIC_DEVICE_MT32)
-				base = Mt32SfxVolumes[number];
-			else
-				base = AdlibSfxVolumes[number];
+			base = SfxBaseVolume(number);
 			change = previous - volume;
 			change *= 100;
 			delta = -(change / base);

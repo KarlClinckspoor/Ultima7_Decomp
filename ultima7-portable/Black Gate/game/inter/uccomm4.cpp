@@ -4,6 +4,7 @@
  */
 
 #include "u7port.h"
+#include "plat.h"
 #include <new>
 #include "iteminfo.h"
 #include "objref.h"
@@ -132,12 +133,20 @@ void UC_GameMinute(Value *args, Value *ret)
 	ret->appendInt(GameTime.getMinute());
 }
 
+/* The day a usecode timer counts by: the day of the week, so a timer set in an earlier week
+ * reads wrong (Jaana's healing never comes back); UltimaHacks' timer-fix counts every day, as
+ * Serpent Isle does. */
+static int16_t TimerDay(GameTimer &timer)
+{
+	return plat_hack(HACK_TIMER_FIX) ? (int16_t) timer.days : (int16_t) timer.getDay();
+}
+
 /* 0x65: hours since usecode timer index was set */
 void UC_GetClock(Value *args, Value *ret)
 {
 	int16_t index = ARG(args - 1, 1);
-	int16_t now = GameTime.getHour() + GameTime.getDay() * 24;
-	int16_t saved = UsecodeTimers[index].getHour() + UsecodeTimers[index].getDay() * 24;
+	int16_t now = GameTime.getHour() + TimerDay(GameTime) * 24;
+	int16_t saved = UsecodeTimers[index].getHour() + TimerDay(UsecodeTimers[index]) * 24;
 
 	ret->appendInt(now - saved);
 }

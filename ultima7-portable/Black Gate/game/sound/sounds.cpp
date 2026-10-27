@@ -4,6 +4,7 @@
  */
 
 #include "u7port.h"
+#include "plat.h"
 #include <stdlib.h>
 #include "collide.h"
 #include "datanode.h"
@@ -105,15 +106,17 @@ void UpdateContinuousSounds()
 /* The sound an item of this type makes nearby, at a volume and pan set by its distance. */
 void PlayItemAmbientSound(uint16_t type, int16_t frame, int16_t dx, int16_t dy)
 {
-	int16_t volume;
+	int16_t volume, loudest;
 	int16_t pan = 64;
 
 	if (MusicDevice == 0)
 		return;
+	/* UltimaHacks' quiet-sounds: nearby items at most 90 loud (was 127) */
+	loudest = plat_hack(HACK_QUIET_SOUNDS) ? 90 : 127;
 	if (MusicDevice == MUSIC_DEVICE_MT32)
-		volume = 127 - (abs(dy) * 3 + abs(dx) * 3);
+		volume = loudest - (abs(dy) * 3 + abs(dx) * 3);
 	else
-		volume = 127 - (abs(dy) * 2 + abs(dx) * 2);
+		volume = loudest - (abs(dy) * 2 + abs(dx) * 2);
 	if (volume < 0)
 		return;
 	pan = 64 - dx * 2;
@@ -126,13 +129,16 @@ void PlayItemAmbientSound(uint16_t type, int16_t frame, int16_t dx, int16_t dy)
 			break;
 		if ((type == 551 || type == 553) && QuietWeapons)
 			break;
+		if (plat_hack(HACK_QUIET_SOUNDS))      /* every fire silent (was 60 in 100) */
+			break;
 		if (GenerateRandomIntegerInRange(100) < 60)
 			PlaySfx(GenerateRandomIntegerInRange(3) + 20, volume, pan, 2);
 		break;
 	/* surf */
 	case 612: case 613: case 632: case 699: case 736: case 751: case 808:
 	case 834: case 875: case 907: case 911: case 918: case 1012: case 1020: case 1022:
-		if (GenerateRandomIntegerInRange(100) < 1)
+		if (plat_hack(HACK_QUIET_SOUNDS) ? GenerateRandomIntegerInRange(1000) < 3     /* was 1 in 100 */
+			: GenerateRandomIntegerInRange(100) < 1)
 			PlaySfx(49, volume, pan, 0);
 		break;
 	/* bubbles */
@@ -196,7 +202,7 @@ void PlayItemAmbientSound(uint16_t type, int16_t frame, int16_t dx, int16_t dy)
 			PlaySfx(11, volume, pan, 0);
 		break;
 	case 547: case 548: case 559: case 562:     /* magic weapons */
-		if (QuietWeapons)
+		if (QuietWeapons || plat_hack(HACK_QUIET_SOUNDS))
 			break;
 		if (GenerateRandomIntegerInRange(100) < 10)
 			PlaySfx(104, volume, pan, 0);
@@ -228,7 +234,11 @@ void PlayAmbientSounds()
 		return;
 	if (MusicDevice != 0) {
 		if (!InDungeon && (uint8_t)(GameTime.getHour() < 5 || GameTime.getHour() > 20)) {
-			if (GenerateRandomIntegerInRange(100) < 20)
+			/* night chirping; quiet-sounds makes it rarer (8 in 100) and softer (10 to 69) */
+			if (plat_hack(HACK_QUIET_SOUNDS)) {
+				if (GenerateRandomIntegerInRange(100) < 8)
+					PlaySfx(61, GenerateRandomIntegerInRange(60) + 10, GenerateRandomIntegerInRange(64) + 32, 0);
+			} else if (GenerateRandomIntegerInRange(100) < 20)
 				PlaySfx(61, GenerateRandomIntegerInRange(100) + 25, GenerateRandomIntegerInRange(64) + 32, 0);
 		}
 		UpdateContinuousSounds();

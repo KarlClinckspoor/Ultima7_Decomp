@@ -43,6 +43,8 @@
 #include "palfade.h"
 #include "npcref.h"
 #include "mainctrl.h"
+#include "u7sound.h"
+#include "cheat.h"
 
 extern int8_t CheatsEnabled;
 extern uint8_t FrameRateShown;
@@ -64,6 +66,7 @@ const uint8_t DirectionForDirectionKey[11] = { 7, 0, 1, 255, 6, 255, 2, 255, 5, 
 const uint8_t DirectionForNumberKey[9] = { 5, 4, 3, 6, 255, 2, 7, 0, 1 };
 uint8_t SingleStepMode = 0, AudioDisabled = 0, MovementDirection = 255;
 char TildeString[] = "~";
+static char MusicNumberPrompt[] = "Music # (-1 to stop)";
 
 static uint8_t TurnAndMoveVehicle(objref vehicle, uint8_t direction)
 {
@@ -369,6 +372,10 @@ void ProcessKey(uint16_t key, int16_t mouseX, int16_t mouseY, uint8_t *steps)
 			break;
 		case 0x17c:                 /* Alt-5 */
 			SaveShapeFrameTable();
+			break;
+		case 0x17d:                 /* Alt-6: UltimaHacks' music-cheat, as in Serpent Isle */
+			if (CheatsEnabled && plat_hack(HACK_MUSIC_CHEAT))
+				PlayMusic((uint8_t) PromptForIntegerWord(MusicNumberPrompt));
 			break;
 		case 'F': case 'f':
 			if (CheatsEnabled)

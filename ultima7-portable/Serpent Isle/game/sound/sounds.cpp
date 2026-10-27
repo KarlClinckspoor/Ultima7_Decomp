@@ -4,6 +4,7 @@
 
 /* path: sounds.c */
 #include "u7port.h"
+#include "plat.h"
 #include <stdlib.h>
 #include "collide.h"
 #include "datanode.h"
@@ -119,7 +120,7 @@ void PlayItemAmbientSound(uint16_t type, int16_t frame, int16_t dx, int16_t dy)
 			sound = GenerateRandomIntegerInRange(3) + 45;
 		break;
 	case 289: case 551: case 553: case 561: case 630: case 895: case 992:
-		if ((type == 551 || type == 553) && QuietWeapons)
+		if ((type == 551 || type == 553) && (QuietWeapons || plat_hack(HACK_QUIET_SOUNDS)))
 			break;
 		if (GenerateRandomIntegerInRange(100) < 20)
 			sound = GenerateRandomIntegerInRange(3) + 45;
