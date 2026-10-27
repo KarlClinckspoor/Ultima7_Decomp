@@ -37,6 +37,7 @@
 #include "usehook.h"
 #include "text.h"
 #include "hackgame.h"
+#include "hackparty.h"
 
 extern int8_t CheatsEnabled;
 extern int16_t MouseHand;
@@ -71,23 +72,6 @@ static uint8_t InDialogMode(void)
 }
 
 /* ---- Party members and their items ---- */
-
-objref HackPartyMember(int16_t n)
-{
-	objref npc;
-	int16_t number, found = 0;
-
-	for (number = 0; number < NPC_COUNT; number++) {
-		GetNpcIbo(&npc, number);
-		if (!npc.valid())
-			continue;
-		if (!IsInParty(&npc) || IsDead(&npc))
-			continue;
-		if (found++ == n)
-			return npc;
-	}
-	return objref(0);
-}
 
 objref HackFindPartyItem(int16_t type, int16_t quality, int16_t frame)
 {
@@ -147,25 +131,6 @@ static void SelectAndUseKey(void)
 }
 
 /* ---- Dialogs ---- */
-
-void HackOpenItemDialog(objref obj, uint8_t stats)
-{
-	uint8_t wasOpen = InDialogMode();
-
-	/* only stats while the Avatar is out cold */
-	if (!stats && IsNpcUnconscious(&AvatarRef))
-		return;
-	if (!wasOpen)
-		StartNumberedDialog(DIALOG_ITEM);
-	if (!DisplayItemDialog(obj, stats) && !wasOpen) {
-		DialogState = DIALOG_DONE;
-		EndNumberedDialog();
-		return;
-	}
-	RedrawDialogs();
-	if (!wasOpen)
-		ItemDialogInputLoop();
-}
 
 /* i and z: the first party member whose inventory (or stats) is not yet open. */
 static uint8_t OpenNextMember(uint8_t stats)

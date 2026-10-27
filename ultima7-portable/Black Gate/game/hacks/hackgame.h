@@ -41,7 +41,7 @@ struct objref;
 /* Opens an item's inventory (stats nonzero: an NPC's stats) as the I and Z keys do: in the
  * dialogs already open, or starting the dialog loop when there are none. */
 void HackOpenItemDialog(objref obj, uint8_t stats);
-/* The Nth living party member (0 the Avatar), in NPC order, or an invalid ref. */
+/* The Nth living party member (0 the Avatar), in party order, or an invalid ref (hackparty.cpp). */
 objref HackPartyMember(int16_t n);
 /* The first item of this type (and quality and frame, 0xFF any) a party member carries, or an
  * invalid ref. */
