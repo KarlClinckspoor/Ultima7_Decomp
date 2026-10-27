@@ -37,23 +37,24 @@ const hack_info hack_table[] = {
 		"inventory or stats; save slots by number keys or arrows; quantities by arrow keys.",
 		HACK_KIND_CONTROLS},
 	{HACK_RIGHT_CLICK_CLOSE, "right-click-close", "Right click closes", "right click closes dialogs",
-		"A right click on an inventory, the stats, the spellbook or another dialog closes it.",
+		"A right click on an open inventory, container, stats, spellbook or other item dialog "
+		"closes it, as its close button would.",
 		HACK_KIND_CONTROLS},
 	{HACK_KEY_MOUSE_KEYS, "key-mouse-keys", "Key-mouse keys", "Space or Esc leave key-mouse",
 		"In key-mouse mode (Space in a dialog), Space stops it again and Esc stops it and "
 		"closes the inventories.",
 		HACK_KIND_CONTROLS},
-	{HACK_ITEM_INFO, "item-info", "Item info clicks", "Shift/Ctrl/Alt+click: weight, volume",
-		"Shift+click an item to see its weight, Ctrl+click its volume, Alt+click a container "
-		"to see the first thing in it.",
+	{HACK_ITEM_INFO, "item-info", "Item info clicks", "Shift/Ctrl/Alt+click: weight, bulk, inside",
+		"Shift+click an item for its weight, Ctrl+click for its bulk and the room it has, both "
+		"with its contents'. Alt+click shows the first thing inside it.",
 		HACK_KIND_CONTROLS},
 	{HACK_FLEXIBLE_BAGS, "flexible-bags", "Flexible bags", "bags take the room of their contents",
 		"A bag or backpack takes up only as much room as what is in it (plus an eighth of its "
 		"own size), so an empty one fits in a pack and bags fit inside one another.",
 		HACK_KIND_GAMEPLAY},
-	{HACK_CONVERSATION_KEYS, "conversation-keys", "Conversation keys", "arrows, Tab, Enter in talk",
-		"In conversations the arrows and Tab move between the answers and Enter, Space or "
-		"Ctrl chooses one or turns the page; Enter and Space turn the pages of books too.",
+	{HACK_CONVERSATION_KEYS, "conversation-keys", "Conversation keys", "Tab, arrows and Enter in talk",
+		"Tab or Right moves the pointer to the next answer, Shift+Tab or Left to the one before. "
+		"Enter, Space or Ctrl choose it, and turn the pages of talk, books, scrolls and signs.",
 		HACK_KIND_CONTROLS},
 	{HACK_DARK_CONVERSATION, "dark-conversation", "Dark conversation", "darken the world when talking",
 		"The world is darkened behind conversations, so their text is easier to read.",

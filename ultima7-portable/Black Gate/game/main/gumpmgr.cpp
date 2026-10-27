@@ -53,6 +53,7 @@
 #include "collide.h"
 #include "u7map.h"
 #include "hackparty.h"
+#include "hackinfo.h"
 
 #define TYPE(p) ((p)->typeFrame & 0x3ff)
 #define FRAME(p) (((p)->typeFrame & 0x7c00) >> 10)
@@ -793,6 +794,28 @@ uint8_t HandleWorldClick(MouseState *state, objref *out)
 	return result;
 }
 
+/* UltimaHacks right-click-close: a right click on an open dialog closes the frontmost one
+ * under the pointer, as its close button would. Nonzero when one was closed. */
+static uint8_t CloseDialogUnderPointer(MouseState *state)
+{
+	GumpNode *node = 0;
+	Point at(MouseState_getX(state), state->y);
+
+	while (List_stepForward(&OpenItemDialogsList, (DoubleLink **) &node)) {
+		Gump *dialog = node->dialog;
+
+		if (!dialog->bounds.contains(at.x, at.y)
+			|| !gShapeManager.isCursorInBounds(dialog->shape, 0, dialog->bounds, at))
+			continue;
+		List_removeAndDestroy(&OpenItemDialogsList, node);
+		if (!OpenItemDialogsList.head)
+			DialogState = DIALOG_DONE;
+		RedrawDialogs();
+		return 1;
+	}
+	return 0;
+}
+
 uint8_t ProcessDialogInput(MouseState *state, uint8_t picking, objref *out)
 {
 	uint8_t result = 0;
@@ -800,6 +823,10 @@ uint8_t ProcessDialogInput(MouseState *state, uint8_t picking, objref *out)
 	PickingItem = picking;
 	if (PickingItem)
 		out->off = 0;
+	if (!picking && state->pressed(2) && plat_hack(HACK_RIGHT_CLICK_CLOSE)) {
+		CloseDialogUnderPointer(state);
+		return 0;
+	}
 	if (state->clicked()) {
 		result = HandleItemDialogClick(state, out);
 		if (result == 0)
@@ -833,7 +860,14 @@ void ShowItemNameCaption(objref obj, MouseState *state)
 			quantity = (uint8_t)Item_getQuantity(&obj);
 		else
 			quantity = 0;
-		ProduceItemDisplayName(name, shape, quantity, frame);
+		switch (HackItemLabel(obj, name, 1, x, y)) {
+		case HACK_LABEL_NONE:
+			RedrawDialogs();
+			return;
+		case HACK_LABEL_NAME:
+			ProduceItemDisplayName(name, shape, quantity, frame);
+			break;
+		}
 		width = YellowTextPrinter.textWidth(name);
 		height = YellowTextPrinter.charHeight(name[0]);
 		if (x + width > 319)

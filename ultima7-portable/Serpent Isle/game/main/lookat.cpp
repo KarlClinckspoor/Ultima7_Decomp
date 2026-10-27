@@ -10,6 +10,7 @@
 #include "gumpmgr.h"
 #include "sprite.h"
 #include "look.h"
+#include "hackinfo.h"
 
 #define TYPE(rec) ((rec)->typeFrame & 0x3ff)
 #define TYPE_CLASS(rec) (gItemTypeInfo[TYPE(rec)].typeClass)
@@ -42,8 +43,11 @@ void LookAtItem(void)
 			else
 				quantity = Item_getQuantity((objref *)&obj);
 			LookScanner name;
-			ProduceItemDisplayName(name.text, &objref(obj), quantity);
-			SpriteManager_barkOnItem(&gSpriteManager, obj, name.text, 0, 15, 1);
+			uint8_t label = HackItemLabel(objref(obj), name.text, 0, 0, 0);
+			if (label == HACK_LABEL_NAME)
+				ProduceItemDisplayName(name.text, &objref(obj), quantity);
+			if (label != HACK_LABEL_NONE)
+				SpriteManager_barkOnItem(&gSpriteManager, obj, name.text, 0, 15, 1);
 		}
 	}
 }

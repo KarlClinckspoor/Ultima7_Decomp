@@ -14,6 +14,7 @@
 #include "item.h"
 #include "type.h"
 #include "gumpmgr.h"
+#include "hackinfo.h"
 
 #define ITEM(off) ((struct ItemRecord *) ItemAt((off)))
 
@@ -167,8 +168,11 @@ void LookAtItem(void)
 			else
 				quantity = Item_getQuantity((objref *)&obj);
 			LookScanner name;
-			ProduceItemDisplayName(name.text, type, quantity, frame);
-			SpriteManager_barkOnItem(&gSpriteManager, obj, name.text, 0, 15, 1);
+			uint8_t label = HackItemLabel(objref(obj), name.text, 0, 0, 0);
+			if (label == HACK_LABEL_NAME)
+				ProduceItemDisplayName(name.text, type, quantity, frame);
+			if (label != HACK_LABEL_NONE)
+				SpriteManager_barkOnItem(&gSpriteManager, obj, name.text, 0, 15, 1);
 		}
 	}
 }
