@@ -27,6 +27,7 @@
 #include "colbuf.h"
 #include "init.h"
 #include "item.h"
+#include "hackgame.h"
 
 extern objref AvatarRef;
 extern uint8_t ShouldExitMainGameLoop;
@@ -74,7 +75,9 @@ void WaitForFrameTime(void)
 
 void RunGameStep(void)
 {
-	FlushKeyboard();
+	/* UltimaHacks keep keys typed while the Avatar steps; they are read after the steps */
+	if (!HackKeysOn())
+		FlushKeyboard();
 	SetPointerZ(Item_getZ(&AvatarRef));
 	if (ShowAvatarLocation)
 		ConsolePrintAt(1, 1, "L=(%x,%x,%x)", (int16_t) Item_getX(AvatarRef),

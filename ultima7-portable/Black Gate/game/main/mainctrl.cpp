@@ -43,6 +43,7 @@
 #include "palfade.h"
 #include "npcref.h"
 #include "mainctrl.h"
+#include "hackgame.h"
 
 extern int8_t CheatsEnabled;
 extern uint8_t FrameRateShown;
@@ -396,6 +397,7 @@ void ProcessKey(uint16_t key, int16_t mouseX, int16_t mouseY, uint8_t *steps)
 			}
 		}
 	}
+	HackKeepMovingStep(steps);     /* UltimaHacks: q keeps the Avatar walking */
 	if (*steps && !CurrentVehicle) {
 		AvatarStepRequested = 1;
 		if (HasTarget(NPCRef(AvatarRef)))
@@ -421,7 +423,11 @@ void PollAndProcessKey(uint8_t *steps)
 		while (KeyPressed() == 0)
 			plat_yield();
 	if (!AvatarDontMove) {
-		PollKeyAndTranslateWithMouse(&key, &mouseX, &mouseY);
+		/* UltimaHacks: with a key switch on, each key goes to the switches first */
+		if (HackKeysOn())
+			HackPollAndTranslateKey(&key, &mouseX, &mouseY, steps);
+		else
+			PollKeyAndTranslateWithMouse(&key, &mouseX, &mouseY);
 		ProcessKey(key, mouseX, mouseY, steps);
 	}
 }
