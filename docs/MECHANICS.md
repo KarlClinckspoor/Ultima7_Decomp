@@ -127,8 +127,8 @@ Things the code does that a player would not expect:
 - **Failing the Book of Fellowship quiz (the copy protection) turns the whole game into "Oink"**:
   every NPC but Batlin talks nonsense and every engine string becomes "Oink" (9.5).
 - **The game is won by using Rudyom's wand on the Black Gate** once no Batlin is within 80 tiles
-  and no energy beam within 12 of the wand. The losing end (`playEndgame(false)`) exists in the code
-  but **no egg in the shipped map calls it**, so it cannot happen (13.4).
+  and no energy beam within 12 of the wand. **Stepping onto the Gate instead loses**: the Black Gate
+  object is itself an egg that runs the losing end when the Avatar walks into it (13.4).
 
 ---
 
@@ -145,7 +145,7 @@ without the launcher's `p` argument ("Run ULTIMA7 to play Ultima VII.")
 |---|---|---|
 | 3 | rerun u7.exe (new game) | the menu's New Game; `RestartGame_i` (the Avatar's death before the Trinsic gate, 11.6) |
 | 4 | run `endgame.exe` (the winning movie) | `playEndgame(true)` (13.4) |
-| 9 | run `mainmenu l` ("The End" text only) | `playEndgame(false)` (13.4; unreachable in the shipped map) |
+| 9 | run `mainmenu l` ("The End" text only) | `playEndgame(false)`: the Avatar steps onto the Black Gate (13.4) |
 
 (`BG:U7/main/main.c:MainGameLoop`, `BG:U7/main/init.c:EndGame`, `ExitForEndgame`, `QuitToDos`.)
 
@@ -184,7 +184,8 @@ by Dexterity (4.2).
   (Ultima VI used 28-day months too, but a 336-day year.)
 - **Real time.** Black Gate has no frame limiter: `speed.c` only measures the frame rate and never
   uses it (`BG:U7/main/speed.c:MeasureFrameRate`). The only brake is waiting for the vertical
-  retrace when a frame is copied, so **the game day is as long as the PC is slow** **(inferred)**.
+  retrace when a frame is copied, so **the game day is as long as the PC is slow**. Players confirm
+  this: the original's speed varies with the machine and is erratic.
   Serpent Isle adds a limiter (16.1).
 - **Frozen time.** `RunGameStep` is not called while a conversation, gump (inventory, stats,
   spellbook), dialog or book is open, so **the clock and every NPC stop there**
@@ -594,9 +595,12 @@ carry each type in WEAPONS.DAT and which armour is immune [data: STATIC/WEAPONS.
 | 0 | normal | ordinary weapons, natural attacks | armour applies |
 | 1 | fire | fire sword, torch, fire bolt, fire wand, powder keg, dragon breath; also campfires and fire fields | armour applies |
 | 2 | magic | magic sword, magic axe, Black Sword, Death Scythe, Magebane, Hoe of Destruction, magic arrows and bolts, ghosts' touch | armour applies |
-| 3 | lightning | lightning (spell, reaper, wand), Death Vortex, **Glass Sword**; also poison ticks, starvation and Magic Storm | **no armour, no Str bonus** |
+| 3 | lightning | lightning (spell, reaper, wand), Death Vortex, **Glass Sword**; also poison ticks, starvation, Magic Storm and Serpent Isle's cold | **no armour, no Str bonus** |
 | 4 | ether | the "ether" missile (shape 11); the Ethereal Ring is immune | no armour |
-| 5 | sonic **(name inferred)** | no weapon; the Caddellite Helmet is immune (the Cube's field) | no armour |
+| 5 | sonic | no weapon; the Caddellite Helmet is immune (the Cube's field) | no armour |
+
+The names of types 4 and 5 are not in the code or data; they are the names Exult uses, which a player
+familiar with the game confirms.
 
 Monster immunities and vulnerabilities use the same bits (4.15): for example **ghosts are immune to
 type 0**, so only magic, fire or lightning hurt them; skeletons are immune to fire and vulnerable to
@@ -1393,7 +1397,7 @@ theft.
   - **inside each generator**: (2664, 831) by the Tetrahedron's arrival point (2663, 845);
     (599, 1271) by the Sphere's (600, 1288); (1855, 2819) by the Cube's (1855, 2846) — **no spell works
     inside the three generators**;
-  - (2918, 2411), at the spot the north-west Orb destination leads to once the Time Lord has fixed
+  - (2918, 2411), beside the permanent moongate at (2921, 2400) (7.2), the spot the north-west Orb destination leads to once the Time Lord has fixed
     the Orb (2919, 2402);
   - ten eggs in a haunted complex in the far north-east, x 2759–2911, y 219–385 (with "Fear",
     "GetMad" and haunting eggs; crystal ball quality 4 shows (2807, 215)), one of them limited to 10
@@ -1695,13 +1699,32 @@ The engine supports several maps (`AddMap`), unused in the Black Gate **(inferre
 | NW, after the Time Lord fixes the Orb (flag 308) | 2919, 2402, 2 | 126 S 198 E |
 | NW before that | 2879, 1810, 0 | 67 S 194 E |
 
-`MoongateEgg_i` would let a map egg act as a gate with its own quality as the destination
-(`MoongateEgg_i.use`), but **no such egg exists in the initial map** [data: STATIC/INITGAME.DAT; no
-egg in any U7IREG region calls function 1755], so it is dead code. The eight `RemoveMoongatesEgg_i`
-eggs (chunk-load eggs that delete the permanent gates 776/777 within 10 tiles once the Sphere is
-gone) sit at the eight destinations of the table above: (520, 489), (1856, 400), (1232, 1312),
-(568, 1608), (2880, 1808), (1027, 2432), (2176, 2336) and (262, 2824) [data: same]. The code never
-names gate colours.
+**The permanent moongates are eggs.** Shapes 776 and 777 (and the Black Gate, 305, and the trap
+shape 200) have type class 7, the egg class, in TFA.DAT, so a placed moongate carries an egg record
+[data: STATIC/TFA.DAT, INITGAME.DAT]. The nine map moongates are step-on eggs (criteria 4: the Avatar
+walks into them) running `MoongateEgg_i`, which calls `EnterMoongate_i` with the gate itself; the
+gate's quality (the egg's data1) picks the destination by the same table, quality + 1 being the
+list index (`OrbOfTheMoons.use:~MoongateDestination_i`):
+
+| Gate at | Quality | Leads to |
+|---|---|---|
+| (2881, 1807) | 0 | (1231, 1314) |
+| (1233, 1311) | 1 | (261, 2826) |
+| (263, 2823) | 2 | (519, 491) |
+| (521, 488) | 3 | (1855, 402) |
+| (1857, 399) | 4 | (1023, 2435) |
+| (1026, 2432) | 5 | (2175, 2338) |
+| (2177, 2335) | 6 | (567, 1609) |
+| (569, 1607) | 7 | (2919, 2402) once the Orb is fixed, else (2879, 1810) |
+| (2921, 2400) | 8 | (2879, 1810), and quality 8 is never thrown back |
+
+So the permanent gates form a chain round Britannia; the 1-in-3 throw-back applies to them and moves
+the Avatar back 2 tiles (`EnterMoongate_i` tests shapes 776/777/779). The eight
+`RemoveMoongatesEgg_i` chunk-load eggs, which delete gates 776/777 within 10 tiles once the Sphere is
+gone, sit beside eight of these gates; the ninth, at (2921, 2400), has none. Another 24 gate-shaped
+eggs are plain teleporters (the Sphere's maze of gates at x 585-617, y 1258-1290 links them in pairs),
+Isle of Fire teleporters, the Sphere's hourglass check and two "GetMad" eggs [data: same]. The code
+never names gate colours.
 
 ### 7.3 Ships, the carpet and carts
 
@@ -1765,7 +1788,7 @@ with torches **(inferred)**.
 
 | Hazard | Mechanics | Citation |
 |---|---|---|
-| Missile-trap egg | fires its weapon at the Avatar (range 60) or in a fixed direction (25); repeats every delay × 25 ticks if it has a delay | `trigger.c:Egg_fireMissile` |
+| Missile-trap egg (usually the visible trap shape 200, itself an egg: 48 such traps fire arrows, fireballs, lightning or ether [data: STATIC/INITGAME.DAT]) | fires its weapon at the Avatar (range 60) or in a fixed direction (25); repeats every delay × 25 ticks if it has a delay | `trigger.c:Egg_fireMissile` |
 | Fields | fire 2..3, poison, sleep, caltrops 1 (5.3) | `collide.c:ApplyContactEffect` |
 | Swamp (flats 22, 67, 334, 335, at z 0) | **3 % per step** to poison, unless wearing swamp boots (588) in the feet slot or flying | `BG:U7/common/sortitem.c` |
 | Damage eggs | each member (or one random member) takes 1..quality | `DamageParty.use`, `DamageGuyInParty.use` |
@@ -2105,6 +2128,22 @@ the matching shape is placed nearby with the NPC number in its quality and quant
 companion goes on the dead list (max 12) and leaves the party; 1 in 4, a death speech plays. Killing
 Hook (shape 506) runs his usecode (13.4).
 
+**Where dead NPCs go ("lunch").** The body left on the ground is a separate item; the NPC itself
+lies down, and its death script ends in `SCRIPT_REMOVE`, which calls `Item_removeFromPlay`. For
+anyone but the Avatar that calls `SendNPCToLunch` (`BG:U7/main/action.c`,
+`BG:U7/main/itemcmd.c:Item_removeFromPlay`, `BG:U7/main/lunch.c:SendNPCToLunch`): a temporary NPC is
+deleted; a permanent one is detached from combat and **moved to a random tile in x 1440–1455, y
+1280–1295**, a holding box off the playable map (no item or egg of the initial map lies there [data:
+STATIC/INITGAME.DAT]). The usecode intrinsic 0x3F `RemoveNpc` sends a living NPC there too, after
+setting it to Wait (`BG:U7/inter/uccomm2.c:UC_RemoveNpc`), and Batlin's "Kal Ort Por" escape after
+Hook's death moves him to (1450, 1280, 0), into the same box (`TeleportBatlin_i.use`). Resurrection
+brings the NPC back from there to its body (`death.c:ResurrectBody`). **Bodies themselves are never
+relocated**: no engine or usecode routine moves shapes 400/414/778; temporary bodies (of summoned or
+spawned creatures) are deleted when their chunk leaves the active window
+(`BG:U7/main/vitem.c:UnloadChunk`), permanent ones stay where they fell. A player report places
+"where bodies go" at a haunted complex in the far north-east; the code shows the holding box above
+instead, and nothing in the code or data links that complex to dead NPCs.
+
 **The Avatar dies** when its HP falls below −Str/3; the death animation ends in a script that calls
 usecode 0x60E (`ReviveAtShelter_i`) with event 4 (`BG:U7/main/special.c:LayDown`,
 `BG:U7/main/itemcmd.c:Item_removeFromPlay`). While unconscious, the Avatar can only save, load, quit
@@ -2226,11 +2265,11 @@ Cube send you to him), and the Isle of the Avatar.
 | Step | Rule | Citation |
 |---|---|---|
 | Ambush | the Guardian speaks; Batlin, Hook and the Fellowship clones within 30 turn hostile; **+10000 party experience** (5000 each) | `BatlinAmbushEgg_i.use` |
-| Hook dies | the engine's `KillNpc` queues usecode 0x1FA for shape 506; Batlin teleports away to (1450, 1280) | `BG:U7/main/death.c:KillNpc`, `Hook.use`, `TeleportBatlin_i.use` |
+| Hook dies | the engine's `KillNpc` queues usecode 0x1FA for shape 506; Batlin teleports away to (1450, 1280), which is the engine's holding box for removed NPCs (11.6) | `BG:U7/main/death.c:KillNpc`, `Hook.use`, `TeleportBatlin_i.use` |
 | The barrier | the three generator prisms on their matching pedestals (577): at three, the beams are destroyed and the Guardian speaks again | `Prism.use`, `DirFrom_i.use:~CheckPrisms_i` |
 | **Win** | **Rudyom's wand used on the Black Gate (305) with no Batlin within 80 tiles of the Avatar and no energy beam within 12 of the wand** → `playEndgame(true)`. With Batlin near: "Not yet, Avatar."; with a beam left: lightning only. Nothing else (generators, Talisman, Black Sword) is checked directly | `RudyomsWand.use`, `BG:U7/inter/uccomm4.c:UC_RunEndgame` |
-| **Lose (dead code)** | `EndgameEgg_i` runs `playEndgame(false)` when triggered, but **no egg in the initial map calls it** (function 1756), and no usecode creates one [data: STATIC/INITGAME.DAT, all 144 U7IREG regions]. Walking through the gate does nothing special | `EndgameEgg_i.use` |
-| **Cheater's end** | one egg (distance 8) in a sealed chamber of mirrors, lit sconces and fire fields at (513–526, 1025–1038, 10 N 41 W). The only way in found is a teleport egg in **Trinsic** at (1065, 2315), standing at height 3 (on top of a structure), which sends the party to (520, 1032) [data: same]. So it is a trap for a player who hacks or climbs over Trinsic's structures **(inferred)**, not anything at the Gate. Triggered: Lord British appears ("Busted, you thieving scoundrel …"), the party is paralysed, Armageddon runs, Lord British turns evil and attacks, Oink mode is set | `CheaterVerdictEgg_i.use` |
+| **Lose** | **The Black Gate object (shape 305, at (2601, 2594, z 2)) is an egg**: type class 7 in TFA.DAT, with an egg record of kind usecode, **criteria 4 (the Avatar steps on it)**, probability 100, function 1756 = `EndgameEgg_i` [data: STATIC/TFA.DAT, INITGAME.DAT region 0x82]. When the Avatar walks into the gate, the engine's contact check activates it (`BG:U7/common/sortitem.c:TripContactItem`, `CRITERIA_AVATAR_FOOTPAD`) and `EndgameEgg_i` calls `playEndgame(false)` | `EndgameEgg_i.use` |
+| **Cheater's end** | one egg (distance 8) in a sealed chamber of mirrors, lit sconces and fire fields at (513–526, 1025–1038, 10 N 41 W). The only way in found is a teleport egg in **Trinsic** at (1065, 2315), standing at height 3 (on top of a structure), which sends the party to (520, 1032) [data: same]. The egg needs the Avatar standing on that tile at exactly height 3 (teleport eggs compare z, `BG:U7/main/itemcmd.c:Item_isAvatarNear`). Players report reaching it by **stacking crates and climbing them**, which the engine allows: a walking step may rise or fall one height level (`BG:U7/main/legalmov.c:CheckMove` tries z + 1 and z − 1), a tile is standable at height z if any solid object occupies height z − 1 under the footprint (`BG:U7/main/collide.c:IsTypeSupportedAt`), and boxes, chests, crates and baskets are solid and 1 high (barrels 2) [data: STATIC/TFA.DAT]; a box weighs only 15 [data: STATIC/WGTVOL.DAT]. Three stacks of one, two and three boxes make a staircase to z 3. It is not anything at the Gate. Triggered: Lord British appears ("Busted, you thieving scoundrel …"), the party is paralysed, Armageddon runs, Lord British turns evil and attacks, Oink mode is set | `CheaterVerdictEgg_i.use` |
 
 **After `playEndgame`** (`BG:U7/main/init.c`, `BG:endgame/endgame.c:main`, `BG:mainmenu/`):
 
@@ -2238,13 +2277,13 @@ Cube send you to him), and the Isle of the Avatar.
   Fellowship outlawed; the Avatar stranded; "Serpent Isle"), prints "Congratulations! You have
   completed Ultima VII in N years, M months & D days", creates `endgame.flg` (unlocking the menu's
   Endgame button) and runs the credits; watching them to the end creates `quotes.flg` (Quotes button).
-- *False:* `mainmenu l` shows "The End" and a thank-you; no movie. (Unreachable: see the table.)
+- *False:* `mainmenu l` shows "The End" and a thank-you; no movie.
 
 ### 13.5 Losing
 
-The only ways to end the game badly are the cheater verdict, death before the Trinsic gate (a
-restart, 11.6) and the crash of a ninth party member (10.1); the false ending is never triggered
-(13.4). The Avatar's later deaths are free.
+The ways to end the game badly are stepping into the Black Gate (13.4), the cheater verdict, death
+before the Trinsic gate (a restart, 11.6) and the crash of a ninth party member (10.1). The Avatar's
+later deaths are free.
 
 The three `PrismPedestalEgg_i` eggs by the Black Gate are themselves the "quality-50 eggs" their
 routine deletes (their data1 is 50), so once the three prisms are placed they remove each other;
@@ -2281,26 +2320,30 @@ once, hatched, distance 0–31, repeat, probability, two data words).
 - Nocturnal eggs arm only 21:00–04:59; "once" eggs are deleted after hatching; roofed eggs fire only
   when `InDungeon` matches (8.1); **after Armageddon nothing hatches** (`itemcmd.c:Item_hatch`).
 
-**The eggs in the initial map** [data: STATIC/INITGAME.DAT, U7IREG00–8F]: 2633 eggs.
+**The eggs in the initial map** [data: STATIC/INITGAME.DAT, U7IREG00–8F; TFA.DAT]. Every object of
+type class 7 is an egg: 2633 invisible eggs (shape 275), 94 traps (shape 200), 33 moongates (776/777)
+and the Black Gate (305), 2761 in all.
 
 | Kind | Count | | Criteria | Count |
 |---|---|---|---|---|
-| monster | 1382 | | 0 chunk load | 1263 |
-| usecode | 529 | | 1, 2 Avatar near | 93 + 1058 |
+| monster | 1403 | | 0 chunk load | 1264 |
+| usecode | 553 | | 1, 2 Avatar near | 96 + 1131 |
 | weather | 317 | | 3 | 0 |
-| music | 204 | | 4, 5 step-on | **0** |
-| teleport | 70 | | 6 item dropped | 40 |
-| path | 67 | | 7 button | 179 |
-| button | 28 | | | |
+| music | 204 | | 4 Avatar steps on it | 34 (the 33 moongates and the Black Gate) |
+| teleport | 84 | | 5 party member steps on it | 0 |
+| path | 67 | | 6 item dropped | 54 |
+| missile | 52 | | 7 button | 182 |
+| button | 48 | | | |
 | speech | 25 | | | |
-| missile | 4 | | | |
-| kind 0 (none) | 7 | | | |
+| kind 0 (none) | 8 | | | |
 
-1483 eggs have probability 100; the common lower values are 45, 20, 35, 50 and 33 %. 60 eggs are
-nocturnal. **No egg uses the step-on criteria**: every trap and trigger is proximity, drop or button.
-The most common usecode eggs are Isle of Fire tremors (84), party remarks (73), "GetMad" (49), chair
-hauntings (31), sleep (26) and portcullis sliders. Weather eggs: clear 33, snow 47, rain 83, sparkle 14,
-fog 12, overcast 38, type 6 90.
+1611 have probability 100; the common lower values are 45, 20, 35, 50 and 33 %. 60 eggs are
+nocturnal. The trap shape (200) is the visible face of the dungeon traps: 48 missile traps (24 arrow,
+13 fireball, 10 lightning, 1 ether), 18 pressure buttons, 21 field spawners (fire, poison, sleep
+fields) and 3 `DamageParty` eggs, most triggered by proximity or by a dropped item. The most common
+usecode eggs are Isle of Fire tremors (84), party remarks (73), "GetMad" (51), chair hauntings (31),
+sleep (26) and portcullis sliders. Weather eggs: clear 33, snow 47, rain 83, sparkle 14, fog 12,
+overcast 38, type 6 90.
 
 ---
 
@@ -2431,8 +2474,9 @@ NPC editor (`ModifyNpc`).
     Mag to 30 − Mag (a high Mag can drop).
 36. **`CheckPrisms_i` never returns a value**, so the pedestal eggs may never delete themselves (the
     "quality-50 eggs" are the three pedestal eggs, 13.5) **(inferred)**.
-36a. **The losing ending is dead code**: no egg in the map calls `EndgameEgg_i`; likewise
-    `MoongateEgg_i` is never placed (13.4, 7.2) [data: STATIC/INITGAME.DAT].
+36a. **Eggs hide in visible shapes**: the Black Gate, the moongates and the traps are egg-class
+    objects, so the losing end and the moongate travel run from step-on egg records attached to them,
+    not from shape usecode (13.4, 7.2) [data: STATIC/TFA.DAT, INITGAME.DAT].
 37. **The cheater verdict "zeroes" the Avatar with `ChangeNPCStat_i(0, ...)`, which adds 0**; only Str
     and Hits change (+15).
 38. `$SeenBlackGate` (flag 9) is set and never read; Help writes flag 39, which nothing reads.
@@ -2739,6 +2783,20 @@ in Petra's body):
   `(w/2 + 25)/1000`;
 - out of the cold it falls at `(w + 125)/1000` a step;
 - the warmth potion, resurrection and some rescues reset it to 0.
+
+**How cold damage is dealt.** The High-band rise calls `ReduceHealth(ref, 1, 3, 0)`
+(`SI:si/main/itable.c:UpdateNPCStatus`): one point of **damage type 3**, the same "lightning" type as
+poison ticks and starvation. SI adds no damage type. Because it goes straight to `ReduceHealth`, not
+`DealDamage`, **no armour protects** (armour and its immunities are consulted only in `DealDamage`,
+`SI:si/main/combat/damage.c`), and SI's ARMOR.DAT has no immunities at all [data: SI STATIC/ARMOR.DAT].
+What does stop it is in `ReduceHealth`: a shape whose MONSTERS.DAT record is immune to type 3 takes
+nothing, a vulnerable one takes 2, `cantDie` shapes and the PowerAvatar cheat are immune, and a
+**tournament-flagged** NPC (Wilfred) is never brought to 0 by it (the blow runs his usecode instead).
+None of the companions' shapes (Iolo, Shamino, Dupre, Gwenno, Boydon, Petra, Selina's woman shape) has a
+type-3 immunity or vulnerability, and the Avatar shape has no MONSTERS record at all [data: SI
+STATIC/MONSTERS.DAT]; but **Serpent Bond turns the Avatar into a snake (530), which is immune to type
+3**, so a snake-shaped Avatar cannot freeze (or be poisoned) **(inferred from the two rules)**. Apart
+from clothing warmth, nothing in SI's data protects against cold.
 
 **Death and resurrection** (`SI:si/usecode/AVATAR.use:Avatar`):
 
@@ -3194,10 +3252,14 @@ that matter, against 4.15:
 | 32 | dragon breath 100% ×80 |
 | 33 | curse 100% ×10; energy mist 25% ×3; (unnamed 731) 80% ×10; (unnamed 676) 75% ×5; lightning 50% ×10; paralyze 50% ×10; food item 50% ×2; gem 50% ×8 |
 
-**Eggs** [data: SI STATIC/INITGAME.DAT]: 2800 eggs: 1144 usecode, 981 monster, 322 teleport, 122
-music, 90 weather, 84 path, 19 sound, 6 missile, 4 button, 28 kind 0. Criteria: 876 chunk load, 44 +
-1661 Avatar near, 97 drop, 120 button, and one each of criteria 3 (a one-shot sound egg at
-(685, 1507)) and 5 (a step-on monster egg at (2115, 975)). **Only one weather egg sets sparkle**, at
+**Eggs** [data: SI STATIC/INITGAME.DAT, TFA.DAT]: 3052 egg-class objects (2800 eggs and 252 traps):
+1218 usecode, 1004 monster, 322 teleport, 138 missile, 122 music, 90 weather, 84 path, 26 button, 19
+sound, 29 kind 0. Criteria: 879 chunk load, 51 + 1839 Avatar near, 97 drop, 183 button, two of
+criteria 3 (one a one-shot sound egg at (685, 1507)) and one of criteria 5 (a step-on monster egg at
+(2115, 975)). SI's moongates are not eggs (the Serpent gates are usecode, 16.7).
+
+SI sends dead and removed NPCs "to lunch" at a random tile in x 130–173, y 35–61, z 0
+(`SI:si/main/lunch.c:SendNPCToLunch`), instead of BG's box at (1440–1455, 1280–1295). **Only one weather egg sets sparkle**, at
 (2964, 1463), for 2 minutes; snow (type 1) eggs number 15.
 
 ---
@@ -3211,16 +3273,18 @@ weight tables (4.15, 6.1, 6.2, 16.16), the starting party (2.1, 16.2), the spark
 cheater and moongate egg placements (5.6, 7.2, 13.4, 13.6), which Death Bolt routine runs (5.3), the
 unnamed slots (6.2, 16.6) and the food frame names (6.5). What remains:
 
-1. **What the haunted north-east complex is** (x 2759–2911, y 219–385, ten sparkle eggs) and what lies
-   at the fixed north-west Orb destination (2918, 2411): the coordinates and eggs are known, the place
-   names are not stated by code or data [data].
-2. **How a player reaches the cheater teleporter** in Trinsic at (1065, 2315, z 3): the egg is known,
-   the terrain around it (U7MAP/U7CHUNKS/U7IFIX were not decoded) is not [data].
-3. The names of damage types 4 and 5 ("ether", "sonic") and of the unnamed monster spell items 397,
-   398, 676 and 731 (TEXT.FLX has no name for them).
-4. Real-time speed of the Black Gate: hardware-dependent (no limiter).
-5. The meaning of the unused bytes in the records (MONSTERS.DAT byte 7, ARMOR.DAT byte 3, which is 1 for
+1. **What the haunted north-east complex is** (x 2759–2911, y 219–385, ten sparkle eggs, "Fear",
+   "GetMad" and haunting eggs). A player reports it as the place NPC bodies are moved to; the code
+   does not show that: dead NPCs go to the "lunch" box at (1440–1455, 1280–1295) and bodies are never
+   moved (11.6). The place name is not in code or data [data].
+2. The names of the unnamed monster spell items 397, 398, 676 and 731 (TEXT.FLX has none).
+3. The meaning of the unused bytes in the records (MONSTERS.DAT byte 7, ARMOR.DAT byte 3, which is 1 for
    the antique armour and kite shield only).
+
+Closed since the previous revision: the cheater teleporter is reached by stacking crates, which the
+engine's climbing rules allow (13.4); damage types 4 and 5 keep the Exult names, confirmed by a
+player; the Black Gate clock's hardware-dependent speed is confirmed (1.3); the losing ending is the
+Black Gate's own step-on egg (13.4).
 
 ### 17.2 Not fully traced
 
@@ -3263,8 +3327,11 @@ Reading the data corrected these statements of the decompilation-only draft:
 
 1. **Fire Blast does not explode**; its fire bolt has no explodes flag (5.3, 4.8). Lightning,
    Explosion, Swordstrike, Delayed Blast, Death Vortex and Energy Mist do.
-2. **The losing ending is unreachable**: no egg calls `EndgameEgg_i` (13.4). The earlier text
-   inferred it was triggered by stepping through the Gate.
+2. **The losing ending is triggered by stepping onto the Black Gate**, as the first draft guessed,
+   but not by an invisible egg: the gate object (shape 305) is itself egg-class and carries a step-on
+   egg record calling `EndgameEgg_i` (13.4). (The previous revision wrongly called the ending
+   unreachable, having searched only the invisible egg shape 275; the same oversight hid that the
+   permanent moongates are step-on eggs running `MoongateEgg_i`, 7.2.)
 3. **The cheater egg is not at the Black Gate** but in a sealed room reached from a teleporter in
    Trinsic; the "quality-50 eggs" are the prism pedestal eggs themselves (13.4, 13.5).
 4. **Death Bolt**: the player's spell runs `DeathBoltSpell_i` (Int comparison); the inverted
