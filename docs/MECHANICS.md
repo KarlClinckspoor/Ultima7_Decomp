@@ -16,6 +16,14 @@ decompilation at `C:\Users\karl9\Downloads\Claude\Ultima7_Decomp\decompiled\`:
   conversations, trainers, shops, healers, item use and the plot all live there.
 - **Serpent Isle**: the engine in `Serpent Isle/si/` and its usecode in `Serpent Isle/si/usecode/`,
   used for section 16 only.
+- **The games' own data files**, read from the GOG installs' `STATIC` folders (`C:/GOG Games/Ultima 7/STATIC/`
+  and `C:/GOG Games/Ultima 7 - Serpent Isle/STATIC/`; the initial state only, no mods, patches or saves):
+  WEAPONS, AMMO, ARMOR, MONSTERS, READY, EQUIP and WGTVOL tables, TFA, TEXT.FLX (names) and
+  INITGAME.DAT (the initial NPCs and the map's movable objects and eggs). They were decoded with the
+  record layouts the engine code itself uses. The decompiled usecode is the shipped one: the
+  sha256 of each install's `STATIC/USECODE` equals the `expect_sha256` in the decompilation's
+  `usecode/project.u7p` (BG `49a3fcaf…0a8576`, SI `87a86e47…7026c4`), so every fee, price and formula
+  quoted from usecode is what the installed game runs.
 
 Not from the manual, wikis or memory of the game: where those disagree, this is what the program does.
 A secondary source, `u7-vs-exult-detailed-findings.md` (a comparison of the original engine with
@@ -28,9 +36,13 @@ decompilation, and the places where it is wrong are listed in 17.3.
   `BG:usecode/NAME.use:Routine` is Black Gate usecode; `SI:si/...` is Serpent Isle. Inside a
   paragraph the path is sometimes shortened once named.
 - **Marks.** **(inferred)** marks a conclusion drawn from how several pieces of code interact,
-  or from names and text, rather than read from one routine. **[data]** marks something that
-  lives in a data file the decompilation does not contain (WEAPONS.DAT, ARMOR.DAT, MONSTERS.DAT,
-  SHAPES/TFA, the map, INITGAME.DAT): the code reads it but its values cannot be given here.
+  or from names and text, rather than read from one routine. **[data: STATIC/FILE]** marks a value
+  read from that data file, decoded with the layouts of `BG:U7/main/combat/weapons.h`, `ammo.h`,
+  `monsters.h`, `ready.h`, `BG:U7/main/combat/damage.c` (ArmorRecord), `randstat.c` (EQUIP),
+  `BG:U7/common/weight.c`, `BG:U7/common/itemovr2.c:LoadNpcs` (NPC.DAT),
+  `BG:U7/common/itemovr1.c:ReadItemRecord` and `BG:U7/common/loadreg.c:LoadRegion` (the U7IREG
+  region files) and `BG:U7/main/trigger.h:EggRecord`. A bare **[data]** marks something still
+  unresolved.
   **[map]** marks a rule taken from the findings file's own citation into the decompilation, where
   the routine was located but not re-read line by line.
 - **Usecode argument order.** The decompiler prints an intrinsic's arguments last-first: in
@@ -97,6 +109,9 @@ Things the code does that a player would not expect:
 - **Status effects wear off by chance every tick, with no fixed duration**: curse, charm,
   protection, invisibility, Might 5/1000 a tick (mean 8 game minutes), sleep and paralysis
   10/1000 (4 minutes), poison only 5/10000 (80 minutes) (11.3).
+- **No spell works inside the three generators**: a never-ending sparkle-weather egg sits at each
+  arrival point (5.6). **Ghosts are immune to normal damage**, so only magic, fire or lightning
+  weapons hurt them (4.4, 4.15).
 - **Light is cosmetic in the Black Gate.** Torches and darkness change only the palette; no rule
   in combat, theft or AI reads the light level (1.7, 8.1).
 - **Theft is never reported in a dungeon**, and only neutral, sentient NPCs within 20 tiles with
@@ -112,8 +127,8 @@ Things the code does that a player would not expect:
 - **Failing the Book of Fellowship quiz (the copy protection) turns the whole game into "Oink"**:
   every NPC but Batlin talks nonsense and every engine string becomes "Oink" (9.5).
 - **The game is won by using Rudyom's wand on the Black Gate** once no Batlin is within 80 tiles
-  and no energy beam within 12 of the wand; stepping into the gate instead runs the losing end
-  (13.4).
+  and no energy beam within 12 of the wand. The losing end (`playEndgame(false)`) exists in the code
+  but **no egg in the shipped map calls it**, so it cannot happen (13.4).
 
 ---
 
@@ -130,7 +145,7 @@ without the launcher's `p` argument ("Run ULTIMA7 to play Ultima VII.")
 |---|---|---|
 | 3 | rerun u7.exe (new game) | the menu's New Game; `RestartGame_i` (the Avatar's death before the Trinsic gate, 11.6) |
 | 4 | run `endgame.exe` (the winning movie) | `playEndgame(true)` (13.4) |
-| 9 | run `mainmenu l` ("The End" text only) | `playEndgame(false)` (13.4) |
+| 9 | run `mainmenu l` ("The End" text only) | `playEndgame(false)` (13.4; unreachable in the shipped map) |
 
 (`BG:U7/main/main.c:MainGameLoop`, `BG:U7/main/init.c:EndGame`, `ExitForEndgame`, `QuitToDos`.)
 
@@ -282,9 +297,31 @@ exits with code 3 (`WriteGameArgs`). The game then **deletes the GAMEDAT directo
 Avatar's mana to its maximum and saves (`BG:U7/main/savegame.c:MakeNewGame`,
 `BG:U7/main/colbuf.c:LoadGameArgs`, `BG:U7/common/itemovr1.c:RestoreAvatarMana`).
 
-**There are no start-up questions and no stat choice.** The Avatar's and companions' starting
-attributes and inventory are in `INITGAME.DAT` **[data]**; no code or usecode sets them. (Ultima
-IV–VI's gypsy questions are gone.)
+**There are no start-up questions and no stat choice** (Ultima IV–VI's gypsy questions are gone).
+The starting attributes and inventory are the NPC records in `INITGAME.DAT`; no code or usecode sets
+them. The first save of a new game goes through `NpcSaver::refresh`, which calls `ResetNpcSchedules`
+and **sets every NPC's food to 18** (`BG:U7/main/savegame.c:restoreGame` → `saveGame(-1, 0, 1)`,
+`BG:U7/main/u7npc.c:NpcSaver::refresh`, `BG:U7/main/appts.c:ResetNpcSchedules`); the records
+themselves hold food 0. Ordinary saves do not refresh.
+
+The joinable characters as they start [data: STATIC/INITGAME.DAT, NPC.DAT records; quantities are
+`quality & 0x7F` per `BG:U7/common/item.c:Item_getQuantity`]:
+
+| # | NPC | Str | Dex | Int | Cbt | HP | MaxMagic | Exp (level) | TP | Carries |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | Avatar | 18 | 18 | 18 | 14 | 18 | 10 (mana 15 in the record, set to 10 at the start) | 200 (3) | 3 | leather armour, leather leggings, boots; backpack: cloth map, dagger, 3 lockpicks, torch, 10 gold, cup, bottle, 12 apples, 12 loaves |
+| 1 | Iolo | 18 | 19 | 20 | 19 | 18 | 0 | 200 (3) | 0 | leather armour, leather leggings, boots; backpack: crossbow, 60 bolts, 16 gold, food, cup, bottle |
+| 2 | Spark | 14 | 22 | 18 | 10 | 14 | 0 | 75 (1) | 3 | sling, leather armour; backpack: 24 food |
+| 3 | Shamino | 18 | 21 | 19 | 16 | 18 | 0 | 200 (3) | 0 | sword, wooden shield; backpack: 12 beef, 16 gold, cup |
+| 4 | Dupre | 21 | 20 | 18 | 18 | 20 | 0 | 240 (3) | 0 | sword, curved heater, chain armour, chain leggings, chain coif; backpack: 12 beef, a bottle |
+| 5 | Jaana | 13 | 16 | 18 | 8 | 13 | 12 | 200 (3) | 0 | dagger, hawk; bag: 12 apples, 100 gold |
+| 7 | Sentri | 18 | 20 | 18 | 16 | 18 | 0 | 200 (3) | 0 | sword, spiked shield; backpack: food, 80 gold |
+| 8 | Julia | 12 | 14 | 18 | 8 | 12 | 0 | 200 (3) | 0 | hammer, 12 food |
+| 9 | Katrina | 11 | 15 | 18 | 8 | 11 | 0 | 200 (3) | 0 | dagger, 12 food |
+| 10 | Tseramed | 16 | 17 | 18 | 12 | 16 | 0 | 220 (3) | 0 | bow, 25 arrows, 10 Tseramed arrows, 12 food |
+
+Everyone but Spark starts at level 3; the Avatar is the only one with training points. The
+Avatar starts at (1079, 2214) in Trinsic with Iolo beside it at (1069, 2212).
 
 ### 2.2 The NPC record
 
@@ -336,9 +373,9 @@ Combat rules use *effective* values (`BG:U7/common/npcref.c`):
 
 ### 2.5 The starting party
 
-The Avatar arrives through a red moongate in Trinsic and Iolo joins at once (13.2). Shamino, Dupre
-and Spark join through conversation; all the companions' attributes are data **[data]**. The party
-holds at most 8 including the Avatar (10.1).
+The Avatar arrives through a red moongate in Trinsic and Iolo joins at once (13.2). Shamino, Dupre,
+Spark, Jaana, Sentri, Julia, Katrina and Tseramed join through conversation; their starting
+attributes are in the table of 2.1. The party holds at most 8 including the Avatar (10.1).
 
 ### 2.6 Monsters' attributes
 
@@ -508,7 +545,8 @@ nothing. When the Avatar attacks by double-click its move points are set to 0
 
     hit = RollToWin(attacker.Combat + bonus + 6, target.Combat + (target Protected ? 3 : 0))
 
-- `bonus` = +3 if the weapon is "lucky", +3 if the ammunition is lucky [data].
+- `bonus` = +3 if the weapon is "lucky", +3 if the ammunition is lucky (the lucky ones are marked
+  in the tables of 4.15).
 - A weapon or ammunition with the auto-hit flag skips the roll; a non-NPC target is always hit.
 - Melee does not check line of fire.
 
@@ -546,9 +584,23 @@ flying a 3-D line at 1/8-tile resolution with no scatter.
 7. Else `ReduceHealth` (4.5).
 
 Armour is subtracted as a random amount 1..protection each hit, not a flat value. Damage types 3,
-4 and 5 ignore armour; type 3 also gets no Strength bonus (it behaves as "magic"; the lightning of
-Magic Storm and poison ticks use it). Type 1 is fire (campfires, fire fields) **(inferred from
-use)**.
+4 and 5 ignore armour; type 3 also gets no Strength bonus.
+
+**Damage types.** The engine only numbers them; the names below are **(inferred)** from which weapons
+carry each type in WEAPONS.DAT and which armour is immune [data: STATIC/WEAPONS.DAT, ARMOR.DAT]:
+
+| Type | Name | Carried by | Rules |
+|---|---|---|---|
+| 0 | normal | ordinary weapons, natural attacks | armour applies |
+| 1 | fire | fire sword, torch, fire bolt, fire wand, powder keg, dragon breath; also campfires and fire fields | armour applies |
+| 2 | magic | magic sword, magic axe, Black Sword, Death Scythe, Magebane, Hoe of Destruction, magic arrows and bolts, ghosts' touch | armour applies |
+| 3 | lightning | lightning (spell, reaper, wand), Death Vortex, **Glass Sword**; also poison ticks, starvation and Magic Storm | **no armour, no Str bonus** |
+| 4 | ether | the "ether" missile (shape 11); the Ethereal Ring is immune | no armour |
+| 5 | sonic **(name inferred)** | no weapon; the Caddellite Helmet is immune (the Cube's field) | no armour |
+
+Monster immunities and vulnerabilities use the same bits (4.15): for example **ghosts are immune to
+type 0**, so only magic, fire or lightning hurt them; skeletons are immune to fire and vulnerable to
+magic; liches are immune to normal and fire damage.
 
 **Monster natural attacks:** if the attacker has no weapon record in hand or for its own shape,
 damage is the 4-bit `damage` of its MONSTERS.DAT record, type 0, and range its `range`
@@ -597,7 +649,7 @@ With R = 16 a target with stat 10 resists when `r + 10 − 16 ≥ 15`, i.e. r �
 
 ### 4.7 Weapons, ranges, ammunition
 
-The weapon data is a 21-byte WEAPONS.DAT record per weapon shape [data]; its fields are
+The weapon data is a 21-byte WEAPONS.DAT record per weapon shape (the values are in 4.15); its fields are
 (`BG:U7/main/combat/weapons.h:WeaponRecord`): ammunition family (or −1 none, −2 charges in the
 weapon's quality, −3 the weapon is thrown itself), projectile shape, damage, the lucky, explodes,
 passes-blockers, consumed and auto-hit flags, damage type (4 bits), **uses** (0 melee, 1 poor
@@ -630,8 +682,12 @@ bolt), 78 (explosion), 621 (delayed blast), 704 (powder keg), 702 (cannon) and t
 Each item in the box with line of fire from the centre (unless the weapon passes blockers) takes a
 full weapon hit, with no fall-off and the attacker's Strength bonus. Excluded: the attacker, dead
 NPCs, invisible items, and party members **only** when the Avatar fires a continuous explosive
-(Death Vortex, Energy Mist). **Fire Blast, Lightning, Explosion, Delayed Blast and kegs hit the
-party.** Cannon hits from a non-NPC source credit the Avatar.
+(Death Vortex, Energy Mist). An explosion happens only if the weapon or its ammunition has the
+"explodes" flag (`combwpn.c:ApplyHit`); the radius table is consulted only then. **Lightning,
+Explosion, Swordstrike, Delayed Blast, burst arrows and kegs hit the party; Fire Blast does not
+explode at all**: its fire bolt (856) has no explodes flag [data: STATIC/WEAPONS.DAT], and the
+856 entry in the radius table serves the firedoom staff, which fires 856 and does explode.
+Cannon hits from a non-NPC source credit the Avatar.
 
 A powder keg sets off every keg within 5 tiles after (distance + 2) ticks and deletes each listed
 door frame within 6 tiles with a 50 % chance [map: powder.c].
@@ -767,10 +823,323 @@ if the victim was already unconscious** (`BG:U7/main/death.c`). The award is hal
 
 ### 4.14 Monster special attacks
 
-Special attacks are weapon powers on the monster's natural weapon or carried weapon [data], plus the
+Special attacks are weapon powers on the monster's natural weapon or carried weapon (4.15), plus the
 hard-coded teleport, invisibility and summoning lists (4.10). Spellcasting monsters fire WEAPONS.DAT
 missiles; they do not use the spell system (`combatai.c`). A summoned creature (NPC number > 255
 with flag 0x80) turns chaotic and hostile with a 1/1000 chance per tick (`BG:U7/main/itable.c`).
+
+### 4.15 Weapons, armour and monsters (data)
+
+All values [data: STATIC/WEAPONS.DAT, AMMO.DAT, ARMOR.DAT, MONSTERS.DAT, READY.DAT, EQUIP.DAT,
+WGTVOL.DAT; names from TEXT.FLX]. "Hands" is the READY.DAT slot type: 1 = one hand (slot 1 or 2), 2 =
+two-handed (ready type 20). "Ammo: itself" means a thrown weapon that is used up or must be picked up
+(−3); "charges" means the item's quality counts shots (−2). Range is the record's; thrown weapons'
+range also grows with Combat and Strength (4.7). Weight is in WGTVOL units (capacity is Str × 20, 6.1).
+Damage adds `RandomBetween(1, Str/3)` except for type 3 (4.4).
+
+**Player weapons** (115 records in all; these are the ones with a hand slot and a name):
+
+| Shape | Weapon | Dmg | Type | Use | Range | Hands | Ammo | Flags, powers | Wgt |
+|---|---|---|---|---|---|---|---|---|---|
+| 563 | blowgun | 1 | normal | missile | 12 | 2 | – | sleep, poison | 1 |
+| 605 | boomerang | 1 | normal | missile | 16 | 1 | itself | returns | 5 |
+| 597 | bow | 8 | normal | missile | 20 | 2 | arrow | – | 25 |
+| 614 | cleaver | 2 | normal | melee | 3 | 1 | – | – | 4 |
+| 590 | club | 2 | normal | melee | 3 | 1 | itself | – | 15 |
+| 598 | crossbow | 10 | normal | missile | 25 | 2 | bolt | – | 30 |
+| 635 | custom sword | 6 | normal | melee | 3 | 1 | – | lucky | 15 |
+| 594 | dagger | 1 | normal | thrown (poor) | 3 | 1 | itself | – | 5 |
+| 608 | decorative sword | 4 | normal | melee | 3 | 1 | – | – | 20 |
+| 885 | Fellowship Staff | 6 | normal | melee | 4 | 2 | – | – | 20 |
+| 551 | fire sword | 8 | fire | melee | 3 | 1 | – | – | 25 |
+| 630 | fire wand | 10 | fire | missile | 16 | 1 | charges | – | 1 |
+| 553 | firedoom staff | 20 | fire | missile | 20 | 2 | charges | explodes, homing | 25 |
+| 782 | flaming oil | 0 | fire | thrown (poor) | 0 | 1 | itself | usecode 0x30e | 1 |
+| 604 | Glass Sword | 127 | lightning | melee | 3 | 1 | charges | consumed, auto-hit | 5 |
+| 561 | great dagger | 5 | normal | melee | 4 | 1 | – | – | 3 |
+| 603 | halberd | 10 | normal | melee | 5 | 2 | – | – | 45 |
+| 623 | hammer | 4 | normal | thrown (poor) | 3 | 1 | itself | – | 10 |
+| 555 | hawk | 5 | normal | missile | 17 | 1 | itself | auto-hit, returns, homing | 10 |
+| 626 | hoe | 2 | normal | melee | 5 | 2 | – | – | 15 |
+| 548 | Hoe of Destruction | 20 | magic | melee | 5 | 2 | – | lucky | 20 |
+| 557 | juggernaut hammer | 25 | magic | missile | 31 | 2 | itself | lucky, returns | 50 |
+| 615 | knife | 2 | normal | thrown (poor) | 3 | 1 | itself | – | 2 |
+| 629 | lightning wand | 8 | lightning | missile | 16 | 1 | charges | paralyse | 1 |
+| 549 | lightning whip | 10 | magic | melee | 5 | 1 | – | – | 5 |
+| 701 | lit torch | 6 | fire | melee | 3 | 1 | – | – | 5 |
+| 659 | mace | 5 | normal | melee | 3 | 1 | – | – | 15 |
+| 559 | Magebane | 7 | magic | melee | 3 | 1 | – | drain-mana | 20 |
+| 552 | magic axe | 8 | magic | missile | 16 | 1 | itself | lucky, returns | 10 |
+| 550 | magic boomerang | 2 | magic | missile | 31 | 1 | itself | passes blockers, auto-hit, returns | 5 |
+| 606 | magic bow | 12 | normal | missile | 31 | 2 | arrow | lucky | 8 |
+| 547 | magic sword | 7 | magic | melee | 4 | 1 | – | lucky | 10 |
+| 792 | Magician's Wand | 8 | magic | missile | 20 | 1 | – | lucky | 1 |
+| 591 | main gauche | 2 | normal | melee | 3 | 1 | – | – | 5 |
+| 596 | morning star | 5 | normal | melee | 4 | 1 | – | – | 20 |
+| 278 | musket | 9 | normal | missile | 28 | 2 | ammunition | – | 40 |
+| 624 | pick | 4 | normal | melee | 4 | 2 | – | – | 10 |
+| 589 | pitchfork | 2 | normal | melee | 4 | 2 | – | – | 15 |
+| 564 | poison dagger | 1 | normal | melee | 3 | 1 | – | consumed, poison | 2 |
+| 620 | rake | 2 | normal | melee | 4 | 2 | – | – | 20 |
+| 618 | scythe | 7 | normal | melee | 4 | 2 | – | – | 20 |
+| 636 | serpentine dagger | 1 | normal | melee | 3 | 1 | – | – | 5 |
+| 637 | serpentine sword | 6 | normal | melee | 3 | 1 | – | – | 20 |
+| 698 | shears | 6 | normal | melee | 3 | 2 | – | – | 2 |
+| 625 | shovel | 6 | normal | melee | 4 | 2 | – | – | 18 |
+| 474 | sling | 3 | normal | missile | 16 | 2 | – | – | 2 |
+| 592 | spear | 6 | normal | thrown (good) | 4 | 1 | itself | – | 15 |
+| 578 | spiked shield | 2 | normal | melee | 3 | 1 | – | – | 20 |
+| 565 | starburst | 6 | normal | thrown (good) | 0 | 1 | itself | explodes | 1 |
+| 599 | sword | 6 | normal | melee | 3 | 1 | itself | – | 20 |
+| 567 | sword of defense | 6 | magic | melee | 3 | 1 | – | – | 20 |
+| 707 | The Black Sword | 25 | magic | melee | 4 | 2 | – | auto-hit | 5 |
+| 562 | The Death Scythe | 50 | magic | melee | 4 | 2 | – | auto-hit, curse, drain-mana | 45 |
+| 593 | throwing axe | 4 | normal | thrown (good) | 3 | 1 | itself | – | 15 |
+| 595 | torch | 3 | normal | melee | 3 | 1 | itself | – | 5 |
+| 647 | triple crossbow | 28 | normal | missile | 24 | 2 | bolt | lucky | 50 |
+| 601 | two handed axe | 10 | normal | melee | 4 | 2 | – | – | 40 |
+| 600 | two-handed hammer | 9 | normal | melee | 5 | 2 | – | – | 40 |
+| 602 | two-handed sword | 11 | normal | melee | 4 | 2 | – | – | 40 |
+| 622 | whip | 4 | normal | melee | 5 | 1 | – | – | 5 |
+
+Notes: the **Glass Sword** does a fixed lethal 127 of lightning damage and always hits, but its
+quality is a charge count and it is deleted when the charges run out (the "consumed" flag); the
+**Magician's Wand** has no ammunition at all (unlimited magic bolts); the **fire and lightning wands**
+use charges but lack the "consumed" flag, so an empty wand stays in the pack; shears are two-handed;
+the sling and blowgun fire without using ammunition (ammo −1).
+
+**Natural attacks and spell missiles** (monsters' own shapes, spell projectiles and the four unnamed
+"spell items" 397, 398, 676, 731 that liches, mages and the hydra carry as charged weapons):
+
+| Shape | Name | Dmg | Type | Use | Range | Projectile | Flags, powers |
+|---|---|---|---|---|---|---|---|
+| 3 | lightning | 6 | lightning | missile | 12 | lightning | lucky |
+| 6 | arrow | 6 | normal | missile | 12 | arrow | – |
+| 9 | fireball | 12 | fire | missile | 12 | fire bolt | lucky, explodes |
+| 11 | ether | 10 | ether | missile | 10 | lightning | passes blockers, auto-hit |
+| 68 | enchant missiles | 0 | normal | missile | 12 | douse | passes blockers, auto-hit, usecode 0x651 |
+| 69 | heal | 0 | normal | missile | 18 | douse | passes blockers, auto-hit, usecode 0x659 |
+| 70 | light | 0 | normal | missile | 10 | glimmer | – |
+| 71 | destroy trap | 0 | normal | missile | 16 | dispel magic | – |
+| 72 | sleep | 0 | magic | missile | 24 | douse | auto-hit, sleep |
+| 73 | unlock magic | 0 | normal | missile | 12 | douse | usecode 0x667 |
+| 74 | light | 0 | normal | missile | 31 | glimmer | homing |
+| 75 | dispel field | 0 | normal | missile | 16 | dispel magic | usecode 0x66b |
+| 76 | heal | 0 | normal | missile | 24 | glimmer | passes blockers, auto-hit, usecode 0x66d |
+| 78 | explosion | 16 | fire | missile | 16 | fire bolt | explodes |
+| 79 | reveal | 0 | normal | missile | 8 | douse | explodes, auto-hit, usecode 0x666 |
+| 80 | charm | 0 | normal | missile | 31 | douse | passes blockers, auto-hit, charm |
+| 81 | flamestrike | 0 | normal | melee | 0 | – | explodes, auto-hit, usecode 0x672 |
+| 82 | delayed explosion | 0 | normal | missile | 18 | delayed explosion | auto-hit, usecode 0x67a |
+| 280 | ignite | 0 | normal | missile | 30 | – | passes blockers, auto-hit, usecode 0x646 |
+| 281 | curse | 0 | normal | missile | 31 | – | curse |
+| 287 | swordstrike | 35 | normal | missile | 30 | – | lucky, explodes |
+| 299 | ghost | 6 | magic | melee | 3 | – | paralyse, drain-mana |
+| 317 | ghost | 6 | magic | melee | 3 | – | paralyse, drain-mana |
+| 337 | ghost | 4 | magic | melee | 3 | – | paralyse, drain-mana |
+| 339 | dispel magic | 0 | normal | missile | 30 | – | passes blockers, auto-hit, usecode 0x64a |
+| 397 | (unnamed 397) | 0 | magic | missile | 15 | death bolt | consumed, auto-hit, usecode 0x689, ammo: charges |
+| 398 | (unnamed 398) | 1 | lightning | missile | 16 | – | consumed, auto-hit, sleep, curse, poison, paralyse, ammo: charges |
+| 399 | energy mist | 10 | magic | missile | 30 | – | explodes, auto-hit, homing |
+| 408 | paralyze | 0 | normal | missile | 30 | – | lucky, passes blockers, paralyse |
+| 424 | poison | 0 | normal | missile | 30 | – | passes blockers, auto-hit, poison |
+| 443 | telekinesis | 0 | normal | missile | 30 | – | passes blockers, auto-hit, usecode 0x656 |
+| 494 | bee | 3 | normal | melee | 3 | – | sleep, poison |
+| 499 | corpser | 7 | normal | melee | 5 | – | lucky, paralyse |
+| 511 | gazer | 0 | magic | missile | 8 | paralyze | auto-hit, paralyse |
+| 513 | gremlin | 2 | normal | melee | 3 | – | usecode 0x627 |
+| 517 | insects | 0 | normal | melee | 3 | – | passes blockers, drain-health |
+| 523 | rat | 3 | normal | melee | 3 | – | poison |
+| 524 | reaper | 8 | normal | missile | 12 | lightning | lucky |
+| 525 | sea serpent | 10 | fire | missile | 7 | fire bolt | lucky |
+| 527 | death bolt | 0 | normal | missile | 30 | – | passes blockers, auto-hit, usecode 0x679 |
+| 529 | slime | 6 | normal | missile | 3 | slime attack | poison |
+| 530 | snake | 4 | normal | melee | 3 | – | poison |
+| 540 | douse | 0 | normal | missile | 30 | – | passes blockers, auto-hit, usecode 0x642 |
+| 566 | glimmer | 0 | magic | missile | 6 | – | – |
+| 621 | delayed explosion | 30 | fire | melee | 31 | – | explodes, passes blockers |
+| 639 | death vortex | 12 | lightning | missile | 30 | – | explodes, homing |
+| 676 | (unnamed 676) | 8 | fire | missile | 15 | fire bolt | lucky, explodes, consumed, ammo: charges |
+| 702 | cannon | 90 | normal | missile | 16 | cannon ball | explodes, usecode 0x2be |
+| 704 | powder keg | 40 | fire | melee | 31 | – | explodes |
+| 706 | scorpion | 6 | normal | melee | 3 | – | poison |
+| 731 | (unnamed 731) | 7 | lightning | missile | 12 | lightning | lucky, consumed, ammo: charges |
+| 807 | lightning | 8 | lightning | missile | 30 | – | lucky, explodes |
+| 856 | fire bolt | 10 | fire | missile | 24 | – | – |
+| 857 | dragon breath | 14 | fire | missile | 12 | – | auto-hit |
+| 865 | spider | 3 | normal | melee | 3 | – | poison |
+
+**Ammunition** (family = which launcher accepts it):
+
+| Shape | Ammunition | Family | Dmg | Type | Flags, powers |
+|---|---|---|---|---|---|
+| 722 | arrow | arrow | 0 | normal | – |
+| 552 | magic axe | magic axe | 0 | normal | kept on stop |
+| 723 | bolt | bolt | 0 | normal | removed on stop |
+| 417 | magic bolt | bolt | 2 | magic | lucky |
+| 605 | boomerang | boomerang | 0 | normal | kept on stop |
+| 554 | burst arrow | arrow | 2 | normal | lucky, removed on stop, explodes |
+| 702 | cannon | cannon | 0 | normal | removed on stop |
+| 782 | flaming oil | flaming oil | 0 | fire | removed on stop |
+| 555 | hawk | hawk | 0 | normal | kept on stop |
+| 557 | juggernaut hammer | juggernaut hammer | 0 | normal | kept on stop |
+| 560 | love arrow | arrow | 0 | magic | removed on stop, charm |
+| 558 | lucky arrow | arrow | 1 | normal | auto-hit, removed on stop |
+| 639 | death vortex | death vortex | 0 | normal | removed on stop, kept on stop |
+| 399 | energy mist | energy mist | 0 | normal | removed on stop, kept on stop |
+| 566 | glimmer | glimmer | 0 | normal | removed on stop, kept on stop |
+| 556 | magic arrow | arrow | 4 | magic | lucky |
+| 550 | magic boomerang | magic boomerang | 0 | normal | kept on stop |
+| 565 | starburst | starburst | 0 | normal | removed on stop |
+| 568 | Tseramed Arrow | arrow | 1 | normal | sleep |
+| 74 | light | light | 0 | normal | removed on stop, kept on stop |
+| 70 | light | light | 0 | normal | removed on stop, kept on stop |
+
+**Armour** (slot = READY.DAT type: 1 hand, 4 neck, 5 torso, 6 finger, 9 head, 10 legs, 11 feet, 21
+both hands/gloves; the belt slot 3 never counts):
+
+| Shape | Armour | Protection | Slot | Immune to | Wgt |
+|---|---|---|---|---|---|
+| 663 | magic shield | 4 | 1 | – | 5 |
+| 545 | curved heater | 3 | 1 | – | 30 |
+| 609 | kite shield | 3 | 1 | – | 25 |
+| 578 | spiked shield | 3 | 1 | – | 20 |
+| 567 | sword of defense | 3 | 1 | – | 20 |
+| 572 | wooden shield | 2 | 1 | – | 15 |
+| 543 | buckler | 1 | 1 | – | 7 |
+| 591 | main gauche | 1 | 1 | – | 5 |
+| 843 | magic gorget | 4 | 4 | – | 1 |
+| 586 | gorget | 3 | 4 | – | 10 |
+| 582 | leather collar | 1 | 4 | – | 3 |
+| 666 | magic armor | 5 | 5 | – | 15 |
+| 573 | plate armour | 4 | 5 | – | 100 |
+| 836 | antique armor | 3 | 5 | – | 100 |
+| 571 | chain armour | 2 | 5 | – | 70 |
+| 570 | scale armour | 2 | 5 | – | 60 |
+| 569 | leather armour | 1 | 5 | – | 20 |
+| 297 | ring of protection | 2 | 6 | – | 1 |
+| 759 | ethereal ring | 0 | 6 | ether | 1 |
+| 383 | magic helm | 5 | 9 | – | 1 |
+| 541 | great helm | 4 | 9 | – | 20 |
+| 542 | crested helm | 3 | 9 | – | 15 |
+| 638 | Caddellite Helmet | 3 | 9 | sonic | 30 |
+| 539 | chain coif | 2 | 9 | – | 10 |
+| 1004 | leather helm | 1 | 9 | – | 5 |
+| 686 | magic leggings | 4 | 10 | – | 5 |
+| 576 | plate leggings | 3 | 10 | – | 30 |
+| 575 | chain leggings | 2 | 10 | – | 30 |
+| 353 | greaves | 2 | 10 | – | 20 |
+| 574 | leather leggings | 1 | 10 | – | 8 |
+| 587 | boots | 1 | 11 | – | 5 |
+| 588 | swamp boots | 1 | 11 | – | 6 |
+| 835 | magic gauntlets | 3 | 21 | – | 1 |
+| 580 | gauntlets | 2 | 21 | – | 7 |
+| 579 | leather gloves | 1 | 21 | – | 3 |
+
+The **ring of protection** is +2 armour like any other piece; the **Ethereal Ring** is 0 armour with
+immunity to ether; the **Caddellite Helmet** is immune to type 5. The main gauche and the sword of
+defense are also armour (+1, +3) while held.
+
+**Monsters** (65 records; attributes are the base values rolled as in 2.6; "weapon" natural damage
+means the shape's own WEAPONS.DAT record or a carried weapon is used; category as in 4.9; equip =
+EQUIP.DAT list below):
+
+| Shape | Monster | Str | Dex | Int | Cbt | Align | Arm | Natural dmg / range | Cat | Immune / safe | Vulnerable | Moves, other | Equip |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 491 | acid slug | 15 | 6 | 3 | 12 | chaotic | 3 | 5 / 3 | 5 | safe: sleep | fire | walk, mute, no blood | – |
+| 492 | alligator | 16 | 9 | 5 | 13 | evil | 4 | 12 / 3 | 3 | safe: poison | – | swim, walk, mute | – |
+| 493 | bat | 2 | 18 | 3 | 10 | chaotic | 0 | 3 / 3 | 3 | – | normal | fly, no body, mute | – |
+| 403 | Batlin | 15 | 15 | 15 | 15 | evil | 0 | weapon / 3 | 2 | safe: sleep,charm,curse,paralysis,poison,death,all powers | – | walk, cannot die | – |
+| 482 | Batlin | 15 | 15 | 15 | 15 | evil | 0 | weapon / 3 | 3 | – | – | walk, cannot die | – |
+| 494 | bee | 7 | 25 | 5 | 18 | chaotic | 4 | weapon / 3 | 4 | safe: sleep,poison | – | fly, walk, mute | 8 |
+| 716 | bird | 3 | 12 | 5 | 5 | neutral | 0 | 2 / 3 | 1 | – | – | fly, no body, mute | – |
+| 495 | cat | 3 | 10 | 5 | 5 | neutral | 1 | 1 / 3 | 2 | – | – | walk, mute | – |
+| 498 | chicken | 3 | 4 | 4 | 3 | neutral | 0 | 2 / 3 | 1 | – | – | walk, mute | 15 |
+| 499 | corpser | 13 | 2 | 10 | 10 | evil | 4 | 4 / 4 | 3 | safe: sleep | fire | walk, no body, int-flag, mute, no blood | – |
+| 500 | cow | 16 | 3 | 5 | 2 | neutral | 2 | 1 / 3 | 1 | – | – | walk, mute | 16 |
+| 501 | cyclops | 22 | 17 | 6 | 15 | chaotic | 3 | 8 / 4 | 3 | – | – | walk | 4 |
+| 502 | deer | 9 | 20 | 5 | 5 | neutral | 2 | 3 / 3 | 1 | – | – | walk, mute | 16 |
+| 496 | dog | 6 | 12 | 5 | 10 | neutral | 2 | 1 / 3 | 2 | – | – | walk, mute | – |
+| 504 | dragon | 40 | 12 | 20 | 20 | evil | 7 | 10 / 5 | 4 | dmg: fire; safe: charm,death | – | walk, sees invisible, mute | 1 |
+| 505 | drake | 25 | 13 | 10 | 17 | evil | 5 | 6 / 4 | 4 | dmg: fire; safe: death | – | fly, walk, sees invisible, mute | 1 |
+| 784 | emp | 7 | 15 | 17 | 0 | neutral | 0 | weapon / 3 | 1 | – | – | walk, mute | – |
+| 230 | ethereal monster | 30 | 30 | 30 | 30 | evil | 15 | 12 / 5 | 5 | dmg: normal; safe: sleep,charm,curse,paralysis,poison,death | – | walk, no body, sees invisible, mute, no blood | – |
+| 929 | Fellowship member | 15 | 15 | 15 | 15 | evil | 0 | weapon / 3 | 5 | – | – | walk | 3 |
+| 884 | Fellowship member | 15 | 15 | 15 | 15 | evil | 0 | weapon / 3 | 5 | – | – | walk | 3 |
+| 259 | fighter | 20 | 18 | 12 | 18 | neutral | 0 | weapon / 3 | 3 | – | – | walk | 12 |
+| 509 | fish | 2 | 13 | 4 | 3 | neutral | 1 | weapon / 3 | 1 | – | – | swim, mute, no blood | – |
+| 510 | fox | 4 | 12 | 5 | 6 | neutral | 1 | 2 / 3 | 2 | – | – | walk, mute | – |
+| 511 | gazer | 7 | 20 | 14 | 8 | evil | 3 | weapon / 3 | 3 | safe: sleep | – | walk, no body, gazer, mute, no blood | 10 |
+| 337 | ghost | 11 | 14 | 13 | 11 | evil | 3 | weapon / 3 | 5 | dmg: normal; safe: sleep,charm,curse,paralysis,poison,death | – | fly, ethereal, no body, mute, no blood | – |
+| 299 | ghost | 15 | 15 | 15 | 15 | evil | 0 | weapon / 3 | 3 | dmg: normal; safe: sleep,charm,curse,paralysis,poison,death | – | walk, no body, mute | – |
+| 317 | ghost | 15 | 15 | 15 | 15 | evil | 0 | weapon / 3 | 3 | dmg: normal; safe: sleep,charm,curse,paralysis,poison,death | – | walk, no body, mute | – |
+| 1015 | Golem | 30 | 20 | 10 | 20 | neutral | 7 | 15 / 3 | 3 | dmg: normal,fire,lightning,ether,sonic; safe: sleep,charm,curse,paralysis,poison | – | walk, int-flag, mute, no blood | – |
+| 513 | gremlin | 6 | 16 | 12 | 10 | evil | 2 | 2 / 3 | 2 | – | – | walk, no body | 5 |
+| 946 | guard | 20 | 20 | 25 | 20 | neutral | 6 | weapon / 3 | 4 | – | – | walk | 2 |
+| 394 | guard | 20 | 20 | 25 | 20 | neutral | 0 | weapon / 3 | 4 | – | – | walk | 2 |
+| 806 | guard | 20 | 17 | 15 | 20 | evil | 0 | weapon / 3 | 4 | – | – | walk | 2 |
+| 532 | harpie | 15 | 15 | 7 | 15 | evil | 1 | weapon / 3 | 2 | – | – | fly, walk | 6 |
+| 514 | headless | 16 | 12 | 6 | 15 | evil | 3 | weapon / 3 | 5 | – | – | walk, mute | 4 |
+| 506 | Hook | 15 | 15 | 15 | 15 | evil | 0 | 2 / 3 | 3 | – | – | walk, gazer | 6 |
+| 727 | horse | 16 | 17 | 5 | 10 | neutral | 1 | 2 / 3 | 1 | – | – | walk, mute | 15 |
+| 517 | insects | 2 | 16 | 2 | 2 | neutral | 0 | weapon / 3 | 3 | safe: sleep | – | fly, no body, mute, no blood | – |
+| 382 | Kissme | 15 | 15 | 15 | 15 | neutral | 0 | weapon / 3 | 3 | safe: sleep,charm | – | fly, sees invisible | – |
+| 354 | liche | 15 | 15 | 20 | 15 | evil | 0 | weapon / 3 | 5 | dmg: normal,fire; safe: sleep,charm,curse,poison,death,all powers | – | walk, mute, no blood | 9 |
+| 519 | liche | 15 | 15 | 15 | 15 | evil | 0 | weapon / 3 | 3 | dmg: normal,fire; safe: sleep,charm,curse,poison,death | – | walk, cannot die, no blood | – |
+| 466 | Lord British | 15 | 15 | 15 | 15 | evil | 0 | weapon / 3 | 3 | – | – | walk, sees invisible, cannot die | – |
+| 154 | mage | 12 | 15 | 18 | 12 | neutral | 0 | weapon / 3 | 3 | – | – | walk | 10 |
+| 661 | mongbat | 11 | 13 | 8 | 12 | chaotic | 2 | 3 / 3 | 5 | – | – | fly, mute | – |
+| 521 | mouse | 2 | 15 | 5 | 2 | neutral | 0 | 1 / 3 | 1 | – | – | walk, mute | – |
+| 247 | paladin | 18 | 18 | 15 | 20 | neutral | 0 | weapon / 3 | 3 | – | – | walk | 11 |
+| 401 | pirate | 15 | 19 | 14 | 19 | evil | 0 | weapon / 3 | 4 | – | – | walk | 13 |
+| 811 | rabbit | 2 | 12 | 5 | 4 | neutral | 0 | 1 / 3 | 1 | – | – | walk, mute | 15 |
+| 523 | rat | 9 | 10 | 5 | 7 | chaotic | 1 | 2 / 2 | 2 | dmg: 6; safe: poison | – | walk, mute | – |
+| 524 | reaper | 18 | 15 | 7 | 15 | evil | 3 | 6 / 3 | 5 | safe: sleep | fire | mute, no blood | – |
+| 706 | scorpion | 12 | 12 | 5 | 14 | evil | 1 | weapon / 3 | 2 | safe: poison | – | walk, mute | – |
+| 525 | sea serpent | 17 | 6 | 10 | 15 | evil | 5 | 10 / 5 | 3 | – | – | swim, no body, mute, no blood | – |
+| 970 | sheep | 1 | 3 | 1 | 1 | neutral | 0 | 1 / 3 | 1 | – | – | walk, mute | 15 |
+| 528 | skeleton | 14 | 13 | 4 | 10 | evil | 2 | 2 / 3 | 5 | dmg: fire; safe: sleep,charm,curse,paralysis,poison,death | magic | walk, mute, no blood | – |
+| 529 | slime | 7 | 2 | 2 | 10 | chaotic | 2 | weapon / 3 | 5 | safe: sleep,charm,curse,poison | fire | swim, walk, no body, splits, mute, no blood | – |
+| 530 | snake | 6 | 14 | 5 | 6 | neutral | 2 | 2 / 3 | 3 | safe: poison | – | walk, mute | – |
+| 865 | spider | 9 | 18 | 12 | 10 | evil | 3 | 3 / 2 | 2 | safe: poison | – | walk, mute | – |
+| 753 | stone harpie | 23 | 21 | 12 | 17 | evil | 10 | 15 / 3 | 5 | dmg: fire,magic; safe: sleep,charm,curse,paralysis,poison,death,all powers | – | fly, walk, mute, no blood | 6 |
+| 536 | tentacles | 20 | 15 | 15 | 15 | evil | 0 | 2 / 5 | 4 | – | – | swim, no body, mute, no blood | – |
+| 952 | The Ferryman | 15 | 15 | 15 | 15 | neutral | 0 | weapon / 3 | 3 | safe: sleep,charm,curse,paralysis,poison,death,all powers | – | swim, walk, sees invisible, cannot die | – |
+| 381 | three headed hydra | 15 | 15 | 15 | 15 | evil | 0 | weapon / 3 | 3 | dmg: fire | – | walk, sees invisible, mute | 14 |
+| 533 | troll | 16 | 10 | 6 | 13 | evil | 2 | 6 / 3 | 5 | – | – | walk | 7 |
+| 883 | wingless Gargoyle | 22 | 15 | 6 | 15 | evil | 1 | 2 / 4 | 3 | – | – | walk, mute | – |
+| 534 | wisp | 10 | 25 | 25 | 20 | evil | 10 | weapon / 3 | 4 | dmg: magic; safe: sleep,death | – | ethereal, no body, cannot die, mute, no blood | – |
+| 537 | wolf | 13 | 15 | 5 | 14 | evil | 2 | 3 / 3 | 2 | – | – | walk, mute | – |
+| 447 | wounded man | 15 | 15 | 15 | 15 | neutral | 0 | weapon / 2 | 3 | – | – | – | – |
+
+Facts worth noting from this table: **Lord British and both Batlins cannot die** (`cantDie`), as
+can liche 519, the wisp and the Ferryman; the ethereal monster has armour 15 and immunity to normal
+damage; dragons are immune to fire and have Str 40; the guard (946) has Str 20, Int 25, Combat 20,
+armour 6 and is a category-4 tactician.
+
+**EQUIP.DAT lists** (each entry rolls its own percentage; "×n" is a count, or charges for charged
+items). List 1 belongs to dragons and drakes, 2 guards, 3 Fellowship members, 4 cyclopes and
+headless, 5 gremlins, 6 harpies and Hook, 7 trolls, 8 bees, 9 the liche, 10 mages and gazers, 11
+paladins, 12 fighters, 13 pirates, 14 the hydra, 15 and 16 animals (their meat):
+
+| List | Contents |
+|---|---|
+| 1 | dragon breath 100%; gem 50% ×4; gem 50% ×4 |
+| 2 | crossbow 35%; two-handed sword 50%; sword 100%; chain armour 75%; chain coif 50%; chain leggings 50%; curved heater 50%; gold coin 50% ×12; gold nugget 10%; gold bar 5% |
+| 3 | bow 20%; two-handed sword 15%; sword 50%; plate armour 25%; chain armour 50%; leather armour 50%; boots 100%; leather helm 30%; leather leggings 40% |
+| 4 | wooden shield 25%; club 70%; sling 20%; gold nugget 50% ×2 |
+| 5 | food item 50%; food item 50%; food item 50% |
+| 6 | gold coin 50% ×10; gold nugget 10% |
+| 7 | sling 90%; leather armour 50%; boots 50%; leather helm 25%; gold nugget 10%; gold coin 50% ×8 |
+| 8 | bee stinger 75% |
+| 9 | (unnamed 397) 100% ×2; (unnamed 676) 100% ×99; (unnamed 731) 100% ×99; (unnamed 398) 100% ×99; gold coin 25% ×25; (unnamed 731) 75% ×3; (unnamed 731) 75% ×3 |
+| 10 | (unnamed 676) 75% ×7; (unnamed 398) 50% ×99; (unnamed 397) 50% ×2; (unnamed 731) 90% ×3; (unnamed 731) 50%; curse 50%; fire bolt 75% ×4; paralyze 100%; gold coin 80% ×75; gold nugget 40% ×2 |
+| 11 | plate armour 50%; chain armour 50%; plate leggings 50%; chain leggings 50%; chain coif 100%; crossbow 40%; curved heater 50%; sword 90%; two-handed sword 50%; gold coin 50% ×36 |
+| 12 | chain armour 90%; chain coif 90%; chain leggings 90%; blowgun 10%; gold coin 90% ×36; boomerang 25%; buckler 50%; crossbow 20%; halberd 30%; sword 90% |
+| 13 | leather armour 100%; boots 100%; leather gloves 100%; leather helm 100%; leather leggings 100%; gold coin 100% ×40; gold nugget 25% ×2; sword 100%; poison dagger 20%; dagger 100% ×10 |
+| 14 | (unnamed 676) 50% ×12; (unnamed 398) 50% ×15; (unnamed 397) 50%; (unnamed 731) 50% ×10; dragon breath 100% |
+| 15 | food item 100% |
+| 16 | food item 100% ×5 |
 
 ---
 
@@ -786,7 +1155,7 @@ with flag 0x80) turns chaotic and hostile with a 1/1000 chance per tick (`BG:U7/
 | The spell's effect: usecode function 0x640 + s | usecode `*Spell_i.use` | `cast.c:TryToCastSpell` |
 | Words of power | the bark in each spell routine | `BG:usecode/*Spell_i.use` |
 | Spells known | a bit array in the spellbook's own records (room for 12 circles) | `spell.c:DoesSpellbookHaveSpell`, `AddSpellToSpellbook` |
-| Damage, range and powers of spell missiles | WEAPONS.DAT [data] | — |
+| Damage, range and powers of spell missiles | WEAPONS.DAT records of the missile shapes (below, and 4.15) | [data: STATIC/WEAPONS.DAT] |
 
 **Reagents** are shape 842; the frame is the reagent (confirmed by the shop lists in
 `BG:usecode/Nystul.use:NystulSellsReagents_i`, `Mariah.use`, `Nicodemus.use`):
@@ -856,7 +1225,7 @@ Effects are in `BG:usecode/<Name>Spell_i.use:<Name>Spell_i` unless noted.
 | 1 | 15 | Awaken All (Vas An Zu) | Ga Gi | self | clears Asleep on every NPC within 25 |
 | 2 | 16 | Destroy Trap (An Jux) | BM SA | any | destroys traps within 2 of the target; un-traps quality-255 chests within 2 **of the caster** |
 | 2 | 17 | Enchant (Ort Ylem) | BP MR | item | arrows (722) → magic arrows (556), bolts (723) → magic bolts (417), the whole stack |
-| 2 | 18 | Fire Blast (Vas Flam) | BP SA | any | fire bolt 856, explodes, radius 7 |
+| 2 | 18 | Fire Blast (Vas Flam) | BP SA | any | fire bolt 856: 10 fire damage to one target; **no explosion** (the record has no explodes flag) |
 | 2 | 19 | Great Light (Vas Lor) | MR SA | self | light counter = 5000 |
 | 2 | 20 | Mass Cure (Vas An Nox) | MR Ga Gi | party | clears Poisoned and Paralyzed |
 | 2 | 21 | Protection (Uus Sanct) | Ga Gi SA | NPC | after 6 ticks sets Protected |
@@ -871,7 +1240,7 @@ Effects are in `BG:usecode/<Name>Spell_i.use:<Name>Spell_i` unless noted.
 | 3 | 30 | Poison (In Nox) | BP BM NS | item | missile 424 |
 | 3 | 31 | Sleep (In Zu) | BP NS SS | item | missile 72 |
 | 4 | 32 | Conjure (Kal Xen) | MR SS | self | L = level clamped 2..7, lo = max(1, L/2); count = `rndRange(L, lo)`, each a random pick from bird, rabbit, rat, fox, snake, deer, wolf (index lo..L) |
-| 4 | 33 | Lightning (Ort Grav) | BP MR SA | any | missile 807, explodes, radius 7 |
+| 4 | 33 | Lightning (Ort Grav) | BP MR SA | any | missile 807: 8 lightning (no armour, no Str bonus), lucky, explodes, radius 7 |
 | 4 | 34 | Mark (Kal Por Ylem) | BP BM MR | item | target must be a **virtue stone** (330); stores the Avatar's x,y in the stone and z in its quality; fizzles on a vehicle or while the party is told to wait (flag 57) (`BG:U7/inter/uccomm4.c:UC_MarkVirtueStone`) |
 | 4 | 35 | Mass Curse (Vas Des Sanct) | NS MR Ga SA | self | each non-party enemy within 30, 2/3 chance: Cursed after dist/3 + 5 ticks |
 | 4 | 36 | Recall (Kal Ort Por) | BP BM MR | item | a virtue stone: after 7 ticks the party is set to follow and teleports to its mark (`UC_RecallVirtueStone`) |
@@ -881,7 +1250,7 @@ Effects are in `BG:usecode/<Name>Spell_i.use:<Name>Spell_i` unless noted.
 | 5 | 40 | Charm (An Xen Ex) | BP NS SS | any | missile 80 |
 | 5 | 41 | Dance (Por Xen) | BM MR Ga | self | enemies within 25 with 5 < Int < 25 dance for 50..75 ticks |
 | 5 | 42 | Dispel Field (An Grav) | BP Ga SS SA | item | deletes an energy (768), fire (895), poison (900) or sleep (902) field |
-| 5 | 43 | Explosion (Vas Flam Hur) | BP BM MR SA | any | missile 78, radius 7 |
+| 5 | 43 | Explosion (Vas Flam Hur) | BP BM MR SA | any | missile 78: 16 fire, explodes, radius 7 |
 | 5 | 44 | Great Heal (Vas Mani) | MR Ga Gi SS | any | at once: an NPC's Hits = Str (full heal); no fizzle on a non-NPC |
 | 5 | 45 | Invisibility (Sanct Lor) | BM NS | any | after 5 ticks Invisible |
 | 5 | 46 | Fire Field (In Flam Grav) | BP SS SA | any | fire field at (x+1, y+1) for 101 ticks |
@@ -896,25 +1265,28 @@ Effects are in `BG:usecode/<Name>Spell_i.use:<Name>Spell_i` unless noted.
 | 6 | 55 | Tremor (Vas Por Ylem) | BM MR SA | self | NPCs within 40 stagger; screen shake; **no damage or status** |
 | 7 | 56 | Create Gold (Rel Ylem) | MR SS | item | lead chunks (915) → gold nuggets (645), quantity × 10 |
 | 7 | 57 | Death Bolt (Corp Por) | BP NS SA | any | missile 527 (below) |
-| 7 | 58 | Delayed Blast (Tym Vas Flam) | BP BM MR SS SA | any | an invisible marker explodes at tick 13, radius 7 |
+| 7 | 58 | Delayed Blast (Tym Vas Flam) | BP BM MR SS SA | any | an invisible marker explodes at tick 13: weapon 621, 30 fire, radius 7 |
 | 7 | 59 | Energy Field (In Sanct Grav) | BP MR SS SA | any | energy field for 201 ticks (blocks; no contact effect) |
-| 7 | 60 | Energy Mist (In Hur Grav Ylem) | BM NS MR SA | any | continuous missile 399, radius 3, spares the party |
+| 7 | 60 | Energy Mist (In Hur Grav Ylem) | BM NS MR SA | any | continuous missile 399: 10 magic, homing, auto-hit, explodes, radius 3, spares the party |
 | 7 | 61 | Mass Charm (Vas An Xen Ex) | BP NS MR SS | self | each enemy within 25, 2/3 chance: charmed |
 | 7 | 62 | Mass Might (In Vas Por) | BP MR Gi | party | Might (2.3) |
 | 7 | 63 | Restoration (Vas Mani) | MR Ga Gi SS | party | clears paralysis and poison; full heal |
 | 8 | 64 | Armageddon (Vas Kal An Mani In Corp Hur Tym) | all eight | self | below |
-| 8 | 65 | Death Vortex (Vas Corp Hur) | BM NS MR SA | any | continuous missile 639, radius 4, spares the party |
+| 8 | 65 | Death Vortex (Vas Corp Hur) | BM NS MR SA | any | continuous missile 639: 12 lightning, homing, explodes, radius 4, spares the party |
 | 8 | 66 | Mass Death (Vas Corp) | BM NS MR Ga Gi | self | below |
 | 8 | 67 | Invisible All (Vas Sact Lor, sic) | BP BM NS MR | party | Invisible |
 | 8 | 68 | Resurrect (In Mani Corp) | Ga Gi SS SA | item | a body: below |
 | 8 | 69 | Summon (Kal Vas Xen) | BM MR Ga | self | below |
-| 8 | 70 | Swordstrike (In Jux Por Ylem) | BP NS MR | any | missile 287, radius 6 |
+| 8 | 70 | Swordstrike (In Jux Por Ylem) | BP NS MR | any | missile 287: 35 normal (+ Str bonus), lucky, explodes, radius 6 |
 | 8 | 71 | Time Stop (An Tym) | BM MR Ga | self | clock hold = 100 steps |
 
 **Missile spells** (Curse, Paralyze, Poison, Sleep, Charm and the damage spells) call
 `SetAttack_i(weapon, target, caster)` and resolve as weapon hits (4.4–4.6): a zero-damage missile
 uses **the caster's Intelligence as the resistance R**, so a high-Int Avatar lands sleep and charm
-more often.
+more often. In the Black Gate every status missile has damage 0 [data: STATIC/WEAPONS.DAT]: Curse
+(281), Paralyze (408), Poison (424), Sleep (72, type magic) and Charm (80). **Sleep, Charm, Poison and
+Death Bolt are auto-hit; Curse and Paralyze are not**, so they must first pass the ranged to-hit roll
+(caster's Combat + 6 against the target's Combat, 4.3) before the resistance roll.
 
 **Light.** `CauseLight(n)` **overwrites** the counter (Light after Great Light shortens it); the
 counter drops by 1 per palette update, only while the light palette shows, i.e. at night or in a
@@ -925,7 +1297,11 @@ dungeon; by day it is banked (`BG:U7/inter/uccomm4.c:UC_CauseLight`,
 `DeathBoltSpell_i` kills outright (127 damage) **if the Avatar's Int exceeds the target's** and the
 target can die. `DeathBoltHit_i` (0x689) instead does `if RollToWin(targetInt, 16)` then Hits−1 and
 50 damage: as written, **a higher-Int target dies more often**, the reverse of every other
-resistance (a bug). Which routine the missile runs is set in WEAPONS.DAT [data].
+resistance (a bug). The data settles which runs where [data: STATIC/WEAPONS.DAT]: the spell's
+missile 527 has usecode **0x679 = `DeathBoltSpell_i`**, so the Avatar's Death Bolt kills any mortal
+target of lower Intelligence outright and does nothing to the rest; `DeathBoltHit_i` (0x689) is the
+usecode of shape 397, the charged death-bolt item that liches (two charges) and some mages carry
+(EQUIP lists 9, 10, 14), so the inverted roll is what **monsters' death bolts** do to the party.
 
 **Mass Death.** Every NPC within 25 except the party, Lord British and Batlin, unless `cantDie`,
 takes Hits − 2 then 50 damage (type 0: ignores armour, respects immunity) after dist/3 + 5 ticks;
@@ -984,8 +1360,10 @@ poisons (no roll) and then shrinks; sleep field at frame ≥ 6 sleeps and shrink
 | frame 7 (black) | Invisible | same |
 | Ring of invisibility (296) | equip: Invisible; unequip: visible. While worn, invisibility ends only at 5/10000 a tick, **and then the ring is destroyed** | `RingOfInvisibility.use`; `BG:U7/main/bogus.c:WearOffInvisibility` |
 | Ring of regeneration (298) | worn: every 101 ticks, if Hits < Str, +1 HP, then a 1/100 chance the ring is destroyed | `RingOfRegeneration.use` |
-| Ring of protection (297) | no usecode, no engine case: only its ARMOR.DAT values [data] | — |
-| Fire wand (630), lightning wand (629) | `SetAttack_i(wand, target, _Avatar)`: **always fired as the Avatar**, whoever holds it; charges as weapon ammo −2 if so marked [data] | wand usecode; `cbattack.c` |
+| Ring of protection (297) | no usecode, no engine case: **+2 armour** while worn, no immunity [data: STATIC/ARMOR.DAT] | — |
+| Fire wand (630), lightning wand (629) | `SetAttack_i(wand, target, _Avatar)`: **always fired as the Avatar**, whoever holds it. Fire wand: 10 fire, range 16; lightning wand: 8 lightning, range 16, paralyses; both use charges (quality) and are **not** deleted when empty [data: STATIC/WEAPONS.DAT] | wand usecode; `cbattack.c` |
+| Magician's Wand (792) | a weapon: 8 magic damage, range 20, lucky, **no ammunition or charges** [data: STATIC/WEAPONS.DAT] | — |
+| Firedoom staff (553) | two-handed: 20 fire, range 20, homing, explodes (radius 7), charges [data: STATIC/WEAPONS.DAT] | — |
 | Arcadion (the Black Sword's gem) | "restores" mana by adding MaxMagic: overfills | `ArcadionUsable_i.use:ArcadionRestoresMagic_i` |
 | Statue of Truth (Isle of Fire) | once: Int, MaxMagic, Mag set to 30 | `Statue.use` |
 
@@ -1007,9 +1385,19 @@ theft.
 ### 5.6 When magic does not work
 
 - **The only switch is "sparkle" weather.** `IsMagicOK_i` is false exactly when the weather is 3
-  (`BG:usecode/UTIL.use:IsMagicOK_i`); every spell tests it. Sparkle is set by weather eggs placed
-  in the map [data] (`BG:U7/main/trigger.c:Egg_addWeather`); the Weather spell will not clear it;
-  rain from Magic Storm or Armageddon replaces it.
+  (`BG:usecode/UTIL.use:IsMagicOK_i`); every spell tests it. Sparkle is set by weather eggs
+  (`BG:U7/main/trigger.c:Egg_addWeather`); the Weather spell will not clear it; rain from Magic
+  Storm or Armageddon replaces it.
+- **Where the sparkle eggs are** [data: STATIC/INITGAME.DAT, U7IREG regions]: 14 of the map's 317
+  weather eggs set sparkle, all with 100 % probability and (but one) no time limit:
+  - **inside each generator**: (2664, 831) by the Tetrahedron's arrival point (2663, 845);
+    (599, 1271) by the Sphere's (600, 1288); (1855, 2819) by the Cube's (1855, 2846) — **no spell works
+    inside the three generators**;
+  - (2918, 2411), at the spot the north-west Orb destination leads to once the Time Lord has fixed
+    the Orb (2919, 2402);
+  - ten eggs in a haunted complex in the far north-east, x 2759–2911, y 219–385 (with "Fear",
+    "GetMad" and haunting eggs; crystal ball quality 4 shows (2807, 215)), one of them limited to 10
+    minutes.
 - **The ether disruption is dialogue only.** When the Tetrahedron is destroyed (`$TetraGone`, flag 3,
   `BG:usecode/EnclosedPrism.use:DestroyTetra_i`) mages say magic and the carpet are unreliable
   (Nystul, Rudyom, Wis-Sur), but no spell, the casting code or `LaunchCarpet_i` tests the flag. The
@@ -1043,29 +1431,39 @@ cast from the open spellbook.
   contents are counted one level deep and quantity is ignored, so a stack of 50 arrows has the bulk
   of one (`bogus.c:CanHoldBulk`, `weight.c:DetermineBulkOfContents`).
 - The HackMover cheat skips both.
+- **Values** [data: STATIC/WGTVOL.DAT, 1024 × (weight, bulk) bytes]: weapons and armour are in 4.15
+  (plate armour 100, chain armour 70, two-handed sword 40, sword 20, bow 25). Others: gold coin 1 per
+  coin before the ÷10 (so 10 coins weigh 1), gold nugget 1, gold bar 10, reagent 1 (÷10), food 2,
+  bottle 1, torch 5, spellbook 20, gem 5, powder keg 120. A body or crate weighs 100–150. Container
+  bulk capacities: **backpack 150**, bag 70, basket 50, box 30, chest 200, crate and barrel 250. The
+  starting Avatar (Str 18) can carry 360.
 - Lit light sources may only be held in the hands, and never put in containers (except the fire
   sword and firedoom staff) (`BG:U7/main/equip.c:CanEquipInSlot`). Locked chests (522) and sealed
   boxes (798) refuse items (`bogus.c`).
 
 ### 6.2 Equipment slots
 
-Twelve slots per NPC (`BG:U7/main/equip.c`, `NUM_EQUIP_SLOTS 12`). The engine fixes these uses;
-the others are assigned by READY.DAT ready types [data] and named here from their paperdoll position
-(`BG:U7/main/inv_ov2.c:PaperdollSlotOffsets`) **(inferred)**:
+Twelve slots per NPC (`BG:U7/main/equip.c`, `NUM_EQUIP_SLOTS 12`). The engine fixes some uses;
+the rest come from each shape's READY.DAT slot type, which now names them [data: STATIC/READY.DAT,
+159 records; a shape with no record gets type 0]:
 
 | Slot | Use | Evidence |
 |---|---|---|
-| 0 | backpack; **any** item may go here | `UnequipItem` puts items into slot 0's container; `CanEquipInSlot` lets any item into slots 0–2 |
+| 0 | backpack; **any** item may go here (shapes without a READY record, the backpack included, have type 0) | `UnequipItem` puts items into slot 0's container; `CanEquipInSlot` lets any item into slots 0–2; READY.DAT |
 | 1 | weapon hand | `Use`, `SelectWeapon`, light sources |
-| 2 | off hand (shield, torch) | two-handed items fill 1 + 2 (ready type 20) |
-| 3 | belt: accepts only weapons (ready types 1, 2, 20); a container here takes unequipped items; excluded from armour | `CanEquipInSlot`, `DealDamage` |
-| 4 | neck (the Fellowship medallion is tested here) | `BG:U7/inter/uccomm7.c:UC_WearingFellowship` |
-| 5 | (torso armour) **(inferred)** | position |
-| 6, 7 | rings; **gloves fill both** (ready type 21) | `CanEquipInSlot`; the Ethereal Ring is tested in 6 or 7 |
-| 8 | quiver (ammunition) | `FindWeaponAmmo` |
-| 9 | (head) **(inferred)**; dropped by a fleeing companion after slots 1, 2, 8 | `combatai.c:FleeStep` |
-| 10 | (legs) **(inferred)** | position |
-| 11 | feet (swamp boots 588 tested here) | `BG:U7/common/sortitem.c` (`FEET_SLOT 11`) |
+| 2 | off hand: any one-handed item, shields included (shields are type 1, so either hand takes one) | two-handed items fill 1 + 2 (ready type 20); no READY record uses type 2 |
+| 3 | belt: accepts only weapons (ready types 1, 2, 20); a container here takes unequipped items; excluded from armour; no READY record uses type 3 | `CanEquipInSlot`, `DealDamage` |
+| 4 | neck: amulets (955), gorgets, leather collar | `BG:U7/inter/uccomm7.c:UC_WearingFellowship`; READY.DAT |
+| 5 | torso: body armour, cloak, top, kidney belt, the Avatar costume | READY.DAT |
+| 6, 7 | rings (ready type 6 fits either); **gloves and gauntlets fill both** (ready type 21) | `CanEquipInSlot`; READY.DAT; the Ethereal Ring is tested in 6 or 7 |
+| 8 | quiver: arrows, bolts, sling and musket ammunition | `FindWeaponAmmo`; READY.DAT |
+| 9 | head: helms, coif, hood; dropped by a fleeing companion after slots 1, 2, 8 | READY.DAT; `combatai.c:FleeStep` |
+| 10 | legs: leggings, greaves, pants (and a diaper) | READY.DAT |
+| 11 | feet: shoes, boots, swamp boots (588 tested here) | `BG:U7/common/sortitem.c` (`FEET_SLOT 11`); READY.DAT |
+
+READY.DAT also has types 15 (the triple crossbow's bolt projectile 948) and 18 (tongs), which match
+no slot and so can never be worn, and type 0 with the "spell" bit for every spell missile and the
+dragon breath.
 
 Equipping or unequipping rings 296/298, torches and light sources runs their usecode at once
 (`equip.c:HasEquipUsecode`). Taking something off a party member puts it in the backpack, else in
@@ -1214,20 +1612,23 @@ edge is unreachable.
   up, but its value is added anyway** (the add sits outside the else); otherwise one item is consumed
   and its value added (clamped at 31).
 
-Food item 377, nourishment by frame (`BG:usecode/FoodItem.use:FoodItem`; names from shop lists,
-? where none):
+Food item 377, nourishment by frame. The values live in usecode, not in a data file
+(`BG:usecode/FoodItem.use:FoodItem`); the names are the game's own frame names [data: STATIC/TEXT.FLX
+entries 1291–1322, which follow the reagent names 1280–1287 in frame order]:
 
 | Frame | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Item | bread | bread | rolls | ? | cake | cake | pastry | ? | mutton | beef | fowl | ham | trout | flounder | meat on spit | jerky/rations |
+| Item | bread | bread | rolls | fruitcake | cake | pie | pastry | sausage | mutton | beef | fowl | ham | trout | flounder | meat | dried meat |
 | Food | 4 | 6 | 2 | 5 | 3 | 3 | 1 | 12 | 24 | 16 | 24 | 24 | 4 | 8 | 16 | 6 |
 
 | Frame | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Item | apple | banana | carrot | grapes | pumpkin | pumpkin | ? | ? | egg | ? | cheese | cheese | ? | ? | ? | **Silverleaf** |
+| Item | apple | bananas | carrots | grapes | pumpkin | pumpkin | leeks | ribs | egg | butter | cheese | cheese | green cheese | potatoes | fish and chips | **silverleaf meal** |
 | Food | 2 | 3 | 2 | 1 | 4 | 3 | 1 | 24 | 3 | 1 | 9 | 2 | 31 | 8 | 6 | **0** |
 
-**Silverleaf, the 20–50 gold delicacy, is worth 0.** Any bottle (wine, ale, mead, milk, water) gives
+Most shops that offer "cake" hand over frame 5, which the game names a **pie**; rations and jerky are
+"dried meat" (frame 15). **Silverleaf, the 20–50 gold delicacy, is worth 0**, while green cheese
+(frame 28) fills a stomach completely. Any bottle (wine, ale, mead, milk, water) gives
 1 (`Bottle.use`); garlic 2 (`Reagent.use`). **There is no drunkenness mechanic**; cups and goblets
 give nothing.
 
@@ -1294,8 +1695,13 @@ The engine supports several maps (`AddMap`), unused in the Black Gate **(inferre
 | NW, after the Time Lord fixes the Orb (flag 308) | 2919, 2402, 2 | 126 S 198 E |
 | NW before that | 2879, 1810, 0 | 67 S 194 E |
 
-Map moongate eggs pass themselves as the "gate", so their quality chooses the destination
-(`MoongateEgg_i.use`). The code never names gate colours.
+`MoongateEgg_i` would let a map egg act as a gate with its own quality as the destination
+(`MoongateEgg_i.use`), but **no such egg exists in the initial map** [data: STATIC/INITGAME.DAT; no
+egg in any U7IREG region calls function 1755], so it is dead code. The eight `RemoveMoongatesEgg_i`
+eggs (chunk-load eggs that delete the permanent gates 776/777 within 10 tiles once the Sphere is
+gone) sit at the eight destinations of the table above: (520, 489), (1856, 400), (1232, 1312),
+(568, 1608), (2880, 1808), (1027, 2432), (2176, 2336) and (262, 2824) [data: same]. The code never
+names gate colours.
 
 ### 7.3 Ships, the carpet and carts
 
@@ -1773,8 +2179,12 @@ A 32-bit linear congruential generator (`BG:U7/common/random.asm`):
 
 ### 13.1 Flags
 
-The plot is held in usecode global flags (named in `BG:usecode/usecode.uh`); no usecode initialises
-them, so all start false. The engine adds a few saved switches: `ArmageddonDone`, Oink mode
+The plot is held in usecode global flags (named in `BG:usecode/usecode.uh`). No usecode initialises
+them; their starting values are `FLAGINIT`, one byte per flag, inside INITGAME.DAT
+(`BG:U7/inter/flags.c:GameFlagSet::load`). In the Black Gate it holds 837 flags, all 0 except **flag
+741**, so the three-winch lever selector of 8.3 starts with its second winch chosen [data:
+STATIC/INITGAME.DAT, FLAGINIT]. (The same INITGAME.DAT carries an `IDENTITY` entry reading "FORGE": the
+GOG files are the Forge of Virtue edition.) The engine adds a few saved switches: `ArmageddonDone`, Oink mode
 (item flag 25), and `AvatarDontMove` (the Avatar cannot move at the start).
 
 ### 13.2 The opening (Trinsic)
@@ -1819,8 +2229,8 @@ Cube send you to him), and the Isle of the Avatar.
 | Hook dies | the engine's `KillNpc` queues usecode 0x1FA for shape 506; Batlin teleports away to (1450, 1280) | `BG:U7/main/death.c:KillNpc`, `Hook.use`, `TeleportBatlin_i.use` |
 | The barrier | the three generator prisms on their matching pedestals (577): at three, the beams are destroyed and the Guardian speaks again | `Prism.use`, `DirFrom_i.use:~CheckPrisms_i` |
 | **Win** | **Rudyom's wand used on the Black Gate (305) with no Batlin within 80 tiles of the Avatar and no energy beam within 12 of the wand** → `playEndgame(true)`. With Batlin near: "Not yet, Avatar."; with a beam left: lightning only. Nothing else (generators, Talisman, Black Sword) is checked directly | `RudyomsWand.use`, `BG:U7/inter/uccomm4.c:UC_RunEndgame` |
-| **Lose** | an egg runs `playEndgame(false)`, presumably inside the gate, i.e. stepping through **(inferred: placement is map data)** | `EndgameEgg_i.use` |
-| **Cheater's end** | quality-50 eggs near the gate **(inferred)**: Lord British appears ("Busted, you thieving scoundrel"), the party is paralysed, Armageddon runs, Lord British attacks, Oink mode is set | `CheaterVerdictEgg_i.use` |
+| **Lose (dead code)** | `EndgameEgg_i` runs `playEndgame(false)` when triggered, but **no egg in the initial map calls it** (function 1756), and no usecode creates one [data: STATIC/INITGAME.DAT, all 144 U7IREG regions]. Walking through the gate does nothing special | `EndgameEgg_i.use` |
+| **Cheater's end** | one egg (distance 8) in a sealed chamber of mirrors, lit sconces and fire fields at (513–526, 1025–1038, 10 N 41 W). The only way in found is a teleport egg in **Trinsic** at (1065, 2315), standing at height 3 (on top of a structure), which sends the party to (520, 1032) [data: same]. So it is a trap for a player who hacks or climbs over Trinsic's structures **(inferred)**, not anything at the Gate. Triggered: Lord British appears ("Busted, you thieving scoundrel …"), the party is paralysed, Armageddon runs, Lord British turns evil and attacks, Oink mode is set | `CheaterVerdictEgg_i.use` |
 
 **After `playEndgame`** (`BG:U7/main/init.c`, `BG:endgame/endgame.c:main`, `BG:mainmenu/`):
 
@@ -1828,13 +2238,17 @@ Cube send you to him), and the Isle of the Avatar.
   Fellowship outlawed; the Avatar stranded; "Serpent Isle"), prints "Congratulations! You have
   completed Ultima VII in N years, M months & D days", creates `endgame.flg` (unlocking the menu's
   Endgame button) and runs the credits; watching them to the end creates `quotes.flg` (Quotes button).
-- *False:* `mainmenu l` shows "The End" and a thank-you; no movie.
+- *False:* `mainmenu l` shows "The End" and a thank-you; no movie. (Unreachable: see the table.)
 
 ### 13.5 Losing
 
-The only ways to end the game badly are the false ending (13.4), the cheater verdict, death before the
-Trinsic gate (a restart, 11.6) and the crash of a ninth party member (10.1). The Avatar's later deaths
-are free.
+The only ways to end the game badly are the cheater verdict, death before the Trinsic gate (a
+restart, 11.6) and the crash of a ninth party member (10.1); the false ending is never triggered
+(13.4). The Avatar's later deaths are free.
+
+The three `PrismPedestalEgg_i` eggs by the Black Gate are themselves the "quality-50 eggs" their
+routine deletes (their data1 is 50), so once the three prisms are placed they remove each other;
+they have nothing to do with the cheater egg [data: STATIC/INITGAME.DAT].
 
 ### 13.6 Eggs
 
@@ -1854,7 +2268,7 @@ once, hatched, distance 0–31, repeat, probability, two data words).
 |---|---|
 | 0 | when its chunk loads |
 | 1, 2 | **the Avatar** within `distance` (Chebyshev); there is no separate "party near" test |
-| 3 | emits script opcodes the action interpreter does not implement (unused in the Black Gate [map]) |
+| 3 | emits script opcodes the action interpreter does not implement (no Black Gate egg uses it [data: STATIC/INITGAME.DAT]) |
 | 4 | the Avatar steps on it |
 | 5 | any party member steps on it |
 | 6 | an item dropped within `distance` |
@@ -1866,6 +2280,27 @@ once, hatched, distance 0–31, repeat, probability, two data words).
   `BG:U7/common/egg.c:Egg_rollChance`). Step-on, drop and button eggs never roll.
 - Nocturnal eggs arm only 21:00–04:59; "once" eggs are deleted after hatching; roofed eggs fire only
   when `InDungeon` matches (8.1); **after Armageddon nothing hatches** (`itemcmd.c:Item_hatch`).
+
+**The eggs in the initial map** [data: STATIC/INITGAME.DAT, U7IREG00–8F]: 2633 eggs.
+
+| Kind | Count | | Criteria | Count |
+|---|---|---|---|---|
+| monster | 1382 | | 0 chunk load | 1263 |
+| usecode | 529 | | 1, 2 Avatar near | 93 + 1058 |
+| weather | 317 | | 3 | 0 |
+| music | 204 | | 4, 5 step-on | **0** |
+| teleport | 70 | | 6 item dropped | 40 |
+| path | 67 | | 7 button | 179 |
+| button | 28 | | | |
+| speech | 25 | | | |
+| missile | 4 | | | |
+| kind 0 (none) | 7 | | | |
+
+1483 eggs have probability 100; the common lower values are 45, 20, 35, 50 and 33 %. 60 eggs are
+nocturnal. **No egg uses the step-on criteria**: every trap and trigger is proximity, drop or button.
+The most common usecode eggs are Isle of Fire tremors (84), party remarks (73), "GetMad" (49), chair
+hauntings (31), sleep (26) and portcullis sliders. Weather eggs: clear 33, snow 47, rain 83, sparkle 14,
+fog 12, overcast 38, type 6 90.
 
 ---
 
@@ -1975,7 +2410,8 @@ NPC editor (`ModifyNpc`).
 24. **`NPCLevel_i` overflows above 32767 experience** (16-bit read), so Conjure and Detect Trap treat a
     high-level Avatar as level 1 (`UTIL.use:NPCLevel_i`).
 25. **`EnemyList_i` returns the party** when the caster is not flagged in the party — harmless for the
-    Avatar **(inferred)**.
+    Avatar, which gets the in-party flag when the first save of a new game calls `AddToParty(AvatarRef)`
+    on the empty party (`BG:U7/main/party.c:PartySaver::save`).
 26. **Feeding a full companion adds the food without using it up** (6.5); two dead message stores in
     `FeedMember_i`.
 27. **Silverleaf gives 0 nourishment**; frame 28 gives 31.
@@ -1993,8 +2429,10 @@ NPC editor (`ModifyNpc`).
     the password, `$GotPassword` = got the reward).
 35. Zorn takes the caddellite before checking that the helmets fit; the Shrine of Truth sets
     Mag to 30 − Mag (a high Mag can drop).
-36. **`CheckPrisms_i` never returns a value**, so the pedestal egg's deletion of the cheater eggs may
-    never run **(inferred)**.
+36. **`CheckPrisms_i` never returns a value**, so the pedestal eggs may never delete themselves (the
+    "quality-50 eggs" are the three pedestal eggs, 13.5) **(inferred)**.
+36a. **The losing ending is dead code**: no egg in the map calls `EndgameEgg_i`; likewise
+    `MoongateEgg_i` is never placed (13.4, 7.2) [data: STATIC/INITGAME.DAT].
 37. **The cheater verdict "zeroes" the Avatar with `ChangeNPCStat_i(0, ...)`, which adds 0**; only Str
     and Hits change (+15).
 38. `$SeenBlackGate` (flag 9) is set and never read; Help writes flag 39, which nothing reads.
@@ -2049,6 +2487,25 @@ generator (`random.asm`, `randseed.c`), the combat data readers (`weapons/ammo/a
 - **Bug:** the stat-add intrinsic masks the old value but not the result, so raising Str or Int past
   31 spills into the flag bits (skin colour, freeze; read, tournament, polymorph)
   (`SI:si/inter/uccomm1.c:UC_SetNpcProp`).
+- **The starting party** [data: SI STATIC/INITGAME.DAT, NPC.DAT; the same record layout]. For anyone
+  but the Avatar the mana and magic bytes are flags and IDs, so only the Avatar has a MaxMagic:
+
+| # | NPC | Str | Dex | Int | Cbt | HP | Exp | Starts with |
+|---|---|---|---|---|---|---|---|---|
+| 0 | Avatar | 18 | 18 | 25 | 14 | 16 | 200 (TP 3; MaxMagic 29, mana 15) | magic armour, helm, leggings, gauntlets and shield, boots, amulet; backpack: a blackrock serpent, a scroll, 2 food, bottle, 70 gold; the hidden usecode container (slot 6) |
+| 1 | Dupre | 22 | 20 | 13 | 18 | 22 | 200 | magebane sword, Dupre's shield, gauntlets, kidney belt, helm, leather leggings, boots; backpack: food, gold, bottle |
+| 2 | Shamino | 19 | 23 | 12 | 18 | 19 | 200 | magic bow, burst arrows, two-handed hammer, chain coif, leather leggings, boots; backpack: dagger, food |
+| 3 | Iolo | 15 | 24 | 24 | 16 | 15 | 100 | crossbow, magic bolts, chain and leather leggings, helm, boots, lute; backpack: 6 torches, a gold nugget, 4 food |
+| 28 | Petra (automaton) | 20 | 15 | 20 | 7 | 20 | 0 | |
+| 34 | Boydon | 30 | 12 | 12 | 8 | 30 | 0 | |
+| 44 | Selina | 12 | 12 | 14 | 6 | 12 | 0 | |
+| 45 | Wilfred | 20 | 15 | 10 | 25 | 20 | 0 | |
+| 149 | Gwenno | 24 | 20 | 24 | 16 | 24 | 0 | |
+| 152 | Sethys | 16 | 13 | 18 | 8 | 16 | 0 | |
+| 168 | Stefano | 17 | 12 | 19 | 2 | 17 | 1 | |
+
+  The Avatar carries most of its Black Gate gear in; the opening teleport storm then swaps it
+  (16.7). The SI INITGAME.DAT identity reads "SILVER SEED" (the expanded edition).
 
 ### 16.3 Progression (section 3)
 
@@ -2106,8 +2563,12 @@ applied whether you win or lose **(inferred)**.
   reagent counts.
 - **Mana cost = circle + 1** with circle = spell / 8, and the level check is still
   `level < spell / 8`: so the Kth circle (1..9) **costs K mana and needs only level K − 1**.
-- **Eleven reagents** (16-bit masks): the eight old ones plus Bloodspawn (bit 8, **(inferred)** from
-  scroll texts), Serpent Scales (9) and Worm Heart (10).
+- **Eleven reagents** (16-bit masks): the eight old ones plus **bloodspawn (8), serpent scale (9) and
+  worm heart (10)**; the game's frame names confirm the bits [data: SI STATIC/TEXT.FLX entries
+  1280–1295]. Frames 11–15 are agnium, serpentinium, zerine, phosphor and ruddy rock, which no spell
+  uses: phosphor (14) is the frame the usecode uses to light lamp posts and kill slimes, and the
+  ruddy rock (15) is what the usecode turns into bloodspawn (the rock is called "Stoneheart" in
+  dialogue **(inferred)**).
 - **Ring of Reagents:** ring 296 frame 3 on the Avatar's slot 7 or 8 skips every reagent check and
   consumption, and the book shows " #" (`cast.c:HasReagentRing`) — always tested on the Avatar.
 - **Spell scrolls (715)** cast their spell (scroll quality = spell number) with no reagents or mana
@@ -2147,19 +2608,20 @@ gag. The Amulet of Balance carries the party to the Silver Seed and back, rechar
 ### 16.6 Inventory, equipment and economy (section 6)
 
 **Eighteen slots** (`NUM_EQUIP_SLOTS 18`, `SI:si/main/equip.c`; bounds now checked, fixing BG's
-slot-12 overrun); names inferred from use:
+slot-12 overrun); slot types from SI READY.DAT [data: SI STATIC/READY.DAT, 142 records] and
+use:
 
 | SI slot | Use | BG |
 |---|---|---|
 | 0 | off hand | 2 |
 | 1 | weapon hand | 1 |
-| 2 | cloak **(inferred)** (warmth +30/+70) | — |
-| 3 | neck **(inferred)** | 4 |
+| 2 | cloak (warmth +30/+70) | — |
+| 3 | neck: the amulet (955) | 4 |
 | 4 | head (helms, hats) | ? |
 | 5 | gloves; hide slots 7 and 8 | 6+7 |
-| 6 | unknown | ? |
+| 6 | hidden: the "Usecode Container" (486), which the Avatar wears to hold usecode's private items (path eggs) | — |
 | 7, 8 | rings | 6, 7 |
-| 9 | unknown (speech needs shape 635 here) | ? |
+| 9 | ears: the Serpent Earrings (635), which speech playback also requires | — |
 | 10 | quiver | 8 |
 | 11 | belt (a whitelist of 41 shapes; excluded from armour) | 3 |
 | 12 | torso armour | ? |
@@ -2173,8 +2635,9 @@ Two-handed items fill 0 and 1; separate male and female paperdolls. Unequipped i
 backpack, then the belt or back. **The intrinsic for the Fellowship medallion still tests slot 4,
 which is now the head** (`SI:si/inter/uccomm7.c:UC_WearingFellowship`).
 
-- Weight and capacity are unchanged, but **shapes 948, 951 and 952 (the three new coins) weigh a
-  tenth** like gold (`SI:si/common/weight.c`). Locked chests, corpses and others refuse items; the
+- Weight and capacity are unchanged, but **shapes 948, 951 and 952 weigh a
+  tenth** like gold (`SI:si/common/weight.c`); the data names them filari, monetari and guilders
+  [data: SI STATIC/TEXT.FLX]. Locked chests, corpses and others refuse items; the
   jawbone (555) takes only serpent teeth (559).
 - **Currencies:** gold (644), **guilders** (952, Moonshade), **monetari** (951, Monitor), **filari**
   (948, Fawn); nuggets, bars, gems and jewellery are traded in. Changers imply 1 monetari = 3
@@ -2184,7 +2647,9 @@ which is now the head** (`SI:si/inter/uccomm7.c:UC_WearingFellowship`).
   patience 15 − annoyance/2, annoyance kept in the NPC-ID field 0..31, +10 for reneging, −2 for a
   deal) (`SI:si/usecode/&UTILSI.use`).
 - **Food values changed** in five frames: 4 and 5: 3 → 6; 15: 6 → 10; 28: 31 → 20; **31: 0 → 31**
-  (`&FOOD.use`). New mage food (404). Automatons do not eat.
+  (`&FOOD.use`). Frame names change too [data: SI STATIC/TEXT.FLX 1296–1327]: frame 9 is plain
+  "meat" (BG beef), 22 an onion (BG leeks), and **31 is "dried fish"** instead of the silverleaf meal,
+  which is why it now fills (31). New mage food (404). Automatons do not eat.
 - New engine key **F** feeds the party (usecode 1557); **P** uses a lockpick; **K** the keyring
   (16.13).
 
@@ -2336,29 +2801,426 @@ Alt-9 keyring dump. The cheat keys change (F, W, F4 gone; Alt-6, Alt-7, Alt-P an
    Create Ice reuses Energy Field's words; Locate knows region 30 "Isle of Programmers".
 9. Jendon takes gold for a filari price; Devra's fee gap; Harnna's free cures after one paid heal.
 10. Party mood and leaving are dead code; `$gotmoonsilkstockings` is never set (the pinecone flag is
-    set instead); `$GWENNO_IS_DEAD` is never set true.
+    set instead). (`$GWENNO_IS_DEAD` is never *set* by usecode, but it **starts true**: SI's FLAGINIT
+    sets flags 207 `$daemoninsword`, 335 `$firsttimefawn` and 618 `$GWENNO_IS_DEAD` [data: STATIC/INITGAME.DAT,
+    FLAGINIT], and resurrecting her clears it, `BrendannBedDistance_i.use`.)
 11. **`&RABBIT.use:Rabbit` is a developer quick-start**: it moves the Avatar to (398, 2483) and gives a
     spellbook of 53 spells, the Black Sword, the Glass Sword and Rudyom's wand.
 12. Leftover debug texts ("Save game, and report to Brendann NOW!", "WARNING: remove this egg",
     "Cannot lower Plank's constant").
 
+### 16.16 Serpent Isle data tables
+
+[data: SI STATIC/WEAPONS.DAT (104 records), AMMO.DAT (14), ARMOR.DAT (39), MONSTERS.DAT (146),
+READY.DAT, EQUIP.DAT (33), WGTVOL.DAT, TEXT.FLX]. The record layouts are unchanged (16.4). Changes
+that matter, against 4.15:
+
+- **Ammunition does damage**: arrows 1, bolts 5, magic bolts 6, serpent arrows 6 (BG arrows and bolts
+  0), while the bow drops from 8 to 6.
+- **Status missiles do damage**: Curse 5, Paralyze 3, Poison 5, Ignite 2 and the death bolt 30 (all 0
+  in BG). A damaging missile resists with R = 16 instead of the caster's Intelligence (4.6), so in
+  SI the caster's Int no longer helps these spells land.
+- **The Black Sword** is 9 normal damage, lucky, not auto-hit (BG 25 magic, auto-hit); weapons are
+  generally weaker (two-handed sword 11 → 8, two-handed axe 10 → 7).
+- **Humans have natural damage**: almost every person shape now has a 3–8 natural attack, and many
+  have real armour (pikeman 12, pirate 12, Dupre 15, Lord British 15).
+- **Armour**: the belt slot is excluded from armour, so the Belt of Strength (2) and kidney belt (1)
+  protect nothing; the Serpent Armour is 6, the Helm of Light 4, cloaks 1.
+- New sleep arrows (sleep), serpent arrows; the triple crossbow is gone.
+
+**Player weapons:**
+
+| Shape | Weapon | Dmg | Type | Use | Range | Hands | Ammo | Flags, powers | Wgt |
+|---|---|---|---|---|---|---|---|---|---|
+| 563 | blowgun | 2 | normal | missile | 12 | 1 | – | sleep, poison | 1 |
+| 605 | boomerang | 3 | normal | missile | 16 | 1 | itself | returns | 5 |
+| 597 | bow | 6 | normal | missile | 20 | 2 | arrow | – | 25 |
+| 590 | club | 3 | normal | melee | 3 | 1 | itself | – | 15 |
+| 598 | crossbow | 10 | normal | missile | 25 | 2 | bolt | – | 30 |
+| 594 | dagger | 1 | normal | thrown (poor) | 3 | 1 | itself | – | 5 |
+| 608 | decorative sword | 4 | normal | melee | 3 | 1 | – | – | 20 |
+| 535 | dragonslayer sword | 7 | normal | melee | 4 | 1 | – | lucky | 10 |
+| 990 | Erinons Axe | 20 | magic | melee | 4 | 1 | – | – | 7 |
+| 551 | fire sword | 8 | fire | melee | 3 | 1 | – | – | 25 |
+| 630 | fire wand | 10 | fire | missile | 16 | 1 | charges | – | 1 |
+| 553 | firedoom staff | 20 | fire | missile | 20 | 2 | charges | explodes, homing | 25 |
+| 662 | fishing rod | 7 | normal | melee | 6 | 2 | – | lucky | 10 |
+| 604 | glass sword | 127 | lightning | melee | 3 | 1 | charges | consumed, auto-hit | 5 |
+| 603 | halberd | 10 | normal | melee | 5 | 2 | – | – | 45 |
+| 623 | hammer | 4 | normal | thrown (poor) | 3 | 1 | itself | – | 10 |
+| 508 | hammer | 6 | normal | melee | 3 | 1 | – | usecode 0x7f5 | 5 |
+| 942 | hammer of dedication | 6 | normal | melee | 3 | 2 | – | – | 8 |
+| 626 | hoe | 2 | normal | melee | 5 | 2 | – | – | 15 |
+| 711 | infinity bow | 3 | normal | missile | 18 | 2 | – | lucky, explodes | 20 |
+| 557 | juggernaut hammer | 18 | magic | missile | 31 | 2 | itself | lucky, returns | 50 |
+| 704 | keg | 40 | fire | melee | 31 | 1 | – | explodes | 120 |
+| 629 | lightning wand | 8 | lightning | missile | 16 | 1 | charges | paralyse | 1 |
+| 549 | lightning whip | 10 | magic | melee | 5 | 1 | – | – | 5 |
+| 701 | lit torch | 6 | fire | melee | 3 | 1 | – | – | 5 |
+| 659 | mace | 5 | normal | melee | 3 | 1 | – | – | 15 |
+| 231 | magebane sword | 9 | magic | melee | 3 | 1 | – | drain-mana | 20 |
+| 552 | magic axe | 8 | magic | missile | 16 | 1 | itself | lucky, returns | 10 |
+| 606 | magic bow | 12 | normal | missile | 31 | 2 | arrow | lucky | 8 |
+| 474 | magic sling | 4 | normal | missile | 16 | 1 | – | lucky, passes blockers | 2 |
+| 547 | magic sword | 7 | magic | melee | 4 | 1 | – | lucky | 10 |
+| 792 | magicians wand | 3 | magic | missile | 20 | 1 | – | lucky | 1 |
+| 596 | morning star | 5 | normal | melee | 4 | 1 | – | – | 20 |
+| 710 | ophidian sword | 12 | normal | melee | 4 | 1 | – | – | 10 |
+| 624 | pick | 4 | normal | melee | 4 | 2 | – | – | 10 |
+| 589 | pitchfork | 2 | normal | melee | 4 | 2 | – | – | 15 |
+| 564 | poison dagger | 1 | normal | melee | 3 | 1 | – | consumed, poison | 2 |
+| 620 | rake | 2 | normal | melee | 4 | 2 | – | – | 20 |
+| 618 | scythe | 7 | normal | melee | 4 | 2 | – | – | 20 |
+| 636 | serpent dagger | 2 | normal | melee | 3 | 1 | – | – | 5 |
+| 926 | serpent sceptre | 5 | normal | melee | 3 | 1 | – | poison | 2 |
+| 640 | Serpent Staff | 8 | normal | melee | 4 | 2 | – | – | 5 |
+| 637 | serpent sword | 6 | normal | melee | 3 | 1 | – | – | 20 |
+| 698 | shears | 1 | normal | melee | 3 | 1 | – | – | 2 |
+| 625 | shovel | 6 | normal | melee | 4 | 2 | – | – | 18 |
+| 592 | spear | 6 | normal | thrown (good) | 9 | 1 | itself | – | 15 |
+| 578 | spiked shield | 2 | normal | melee | 3 | 1 | – | – | 20 |
+| 241 | staff | 6 | normal | melee | 5 | 2 | – | lucky | 1 |
+| 599 | sword | 6 | normal | melee | 3 | 1 | itself | – | 20 |
+| 567 | sword of defense | 7 | magic | melee | 3 | 1 | – | – | 20 |
+| 806 | The Black Sword | 9 | normal | melee | 4 | 2 | – | lucky | 5 |
+| 593 | throwing axe | 4 | normal | thrown (good) | 3 | 1 | itself | returns | 15 |
+| 994 | tongs | 6 | normal | melee | 3 | 1 | – | – | 3 |
+| 595 | torch | 3 | normal | melee | 3 | 1 | itself | – | 5 |
+| 601 | two handed axe | 7 | normal | melee | 4 | 2 | – | – | 40 |
+| 600 | two-handed hammer | 9 | normal | melee | 5 | 2 | – | – | 40 |
+| 602 | two-handed sword | 8 | normal | melee | 4 | 2 | – | – | 40 |
+| 622 | whip | 6 | normal | melee | 6 | 1 | – | – | 5 |
+| 520 | wooden sword | 2 | normal | melee | 3 | 1 | – | – | 4 |
+
+**Natural attacks and spell missiles:**
+
+| Shape | Name | Dmg | Type | Use | Range | Projectile | Flags, powers |
+|---|---|---|---|---|---|---|---|
+| 31 | snow | 0 | normal | missile | 31 | douse | passes blockers, auto-hit, charm |
+| 32 | snow | 16 | fire | missile | 16 | fire bolt | explodes |
+| 179 | monk | 6 | normal | missile | 12 | (unnamed 397) | charm, curse |
+| 234 | ice | 0 | magic | missile | 24 | douse | auto-hit, sleep |
+| 247 | jester | 6 | normal | missile | 9 | curse | curse |
+| 280 | ignite | 2 | normal | missile | 30 | – | passes blockers, auto-hit, usecode 0x646 |
+| 281 | curse | 5 | normal | missile | 31 | – | curse |
+| 287 | swordstrike | 35 | normal | missile | 30 | – | lucky, explodes |
+| 332 | (unnamed 332) | 0 | normal | missile | 20 | – | passes blockers, auto-hit, curse, drain-mana, usecode 0x7e8 |
+| 337 | ghost | 4 | magic | melee | 3 | – | paralyse, drain-mana |
+| 339 | dispel magic | 0 | normal | missile | 30 | – | passes blockers, auto-hit, usecode 0x64a |
+| 363 | magic gremlin | 6 | magic | melee | 3 | – | – |
+| 397 | (unnamed 397) | 0 | magic | missile | 15 | death bolt | consumed, auto-hit, usecode 0x689, ammo: charges |
+| 398 | (unnamed 398) | 1 | lightning | missile | 16 | – | consumed, auto-hit, sleep, curse, poison, paralyse, ammo: charges |
+| 399 | energy mist | 10 | magic | missile | 30 | – | explodes, auto-hit, homing |
+| 408 | paralyze | 3 | normal | missile | 30 | – | lucky, passes blockers, paralyse |
+| 424 | poison | 5 | normal | missile | 30 | – | passes blockers, auto-hit, poison |
+| 443 | telekinesis | 0 | normal | missile | 30 | – | passes blockers, auto-hit, usecode 0x647 |
+| 460 | skeletal dragon | 8 | normal | missile | 20 | dispel magic | returns |
+| 499 | corpser | 7 | normal | melee | 5 | – | lucky, paralyse |
+| 511 | gazer | 0 | magic | missile | 8 | paralyze | lucky, paralyse |
+| 517 | insects | 0 | normal | melee | 3 | – | passes blockers, drain-health |
+| 521 | dream creature | 1 | normal | missile | 10 | (unnamed 397) | – |
+| 524 | reaper | 8 | normal | missile | 12 | lightning | lucky |
+| 527 | death bolt | 30 | normal | missile | 30 | – | passes blockers, auto-hit, usecode 0x679 |
+| 529 | slime | 6 | normal | missile | 8 | slime attack | passes blockers, poison |
+| 530 | snake | 2 | lightning | melee | 3 | – | lucky, poison |
+| 540 | douse | 0 | normal | missile | 30 | – | passes blockers, auto-hit, usecode 0x642 |
+| 566 | glimmer | 0 | magic | missile | 6 | – | – |
+| 621 | delayed explosion | 10 | fire | melee | 31 | – | explodes, passes blockers |
+| 639 | death vortex | 12 | lightning | missile | 30 | – | explodes, homing |
+| 665 | dark female monk | 6 | normal | missile | 12 | douse | returns, curse, drain-mana |
+| 676 | (unnamed 676) | 8 | fire | missile | 15 | fire bolt | lucky, explodes, consumed, ammo: charges |
+| 702 | phoenix | 10 | fire | missile | 12 | ignite | lucky, passes blockers, auto-hit |
+| 706 | scorpion | 6 | normal | melee | 3 | – | poison |
+| 731 | (unnamed 731) | 7 | lightning | missile | 12 | lightning | lucky, consumed, ammo: charges |
+| 763 | ice worm | 2 | lightning | melee | 2 | – | lucky, poison |
+| 807 | lightning | 8 | lightning | missile | 30 | – | lucky, explodes |
+| 832 | frost serpent | 4 | normal | missile | 12 | slime attack | – |
+| 853 | ghost | 6 | magic | melee | 3 | – | – |
+| 856 | fire bolt | 10 | fire | missile | 24 | – | – |
+| 857 | dragon breath | 14 | fire | missile | 12 | – | auto-hit |
+| 861 | Fire Elemental | 2 | normal | missile | 15 | fire bolt | explodes |
+| 865 | spider | 3 | normal | melee | 3 | – | poison |
+| 877 | ice dragon | 4 | normal | missile | 12 | telekinesis | – |
+
+**Ammunition:**
+
+| Shape | Ammunition | Family | Dmg | Type | Flags, powers |
+|---|---|---|---|---|---|
+| 722 | arrow | arrow | 1 | normal | – |
+| 591 | serpent arrow | arrow | 6 | normal | lucky, removed on stop |
+| 552 | magic axe | magic axe | 0 | normal | kept on stop |
+| 723 | bolt | bolt | 5 | normal | lucky, removed on stop |
+| 417 | magic bolt | bolt | 6 | magic | lucky, removed on stop |
+| 605 | boomerang | boomerang | 0 | normal | kept on stop |
+| 554 | burst arrow | arrow | 2 | normal | lucky, removed on stop, explodes |
+| 557 | juggernaut hammer | juggernaut hammer | 0 | normal | kept on stop |
+| 558 | lucky arrow | arrow | 1 | normal | auto-hit, removed on stop |
+| 639 | death vortex | death vortex | 0 | normal | removed on stop, kept on stop |
+| 399 | energy mist | energy mist | 0 | normal | removed on stop, kept on stop |
+| 566 | glimmer | glimmer | 0 | normal | removed on stop, kept on stop |
+| 556 | magic arrow | arrow | 4 | normal | lucky |
+| 568 | sleep arrow | arrow | 1 | normal | auto-hit, removed on stop, sleep, no-damage |
+
+**Armour** (SI slot numbers, 16.6):
+
+| Shape | Armour | Protection | Slot | Immune to | Wgt |
+|---|---|---|---|---|---|
+| 490 | Dupre's shield | 4 | 1 | – | 5 |
+| 663 | magic shield | 4 | 1 | – | 5 |
+| 586 | brass shield | 3 | 1 | – | 10 |
+| 609 | kite shield | 3 | 1 | – | 25 |
+| 585 | door shield | 3 | 1 | – | 5 |
+| 578 | spiked shield | 3 | 1 | – | 20 |
+| 567 | sword of defense | 3 | 1 | – | 20 |
+| 545 | curved heater | 2 | 1 | – | 30 |
+| 729 | shield of Monitor | 2 | 1 | – | 4 |
+| 572 | wooden shield | 2 | 1 | – | 15 |
+| 543 | buckler | 1 | 1 | – | 7 |
+| 227 | cloak | 1 | 2 | – | 15 |
+| 1013 | Helm of Light | 4 | 4 | – | 1 |
+| 383 | magic helm | 4 | 4 | – | 1 |
+| 541 | great helm | 3 | 4 | – | 20 |
+| 539 | chain coif | 2 | 4 | – | 10 |
+| 542 | crested helm | 2 | 4 | – | 15 |
+| 1004 | helm | 1 | 4 | – | 5 |
+| 1001 | Gauntlets of Quickness | 3 | 5 | – | 1 |
+| 835 | magic gauntlets | 3 | 5 | – | 1 |
+| 580 | gauntlets | 2 | 5 | – | 7 |
+| 579 | gloves | 1 | 5 | – | 3 |
+| 635 | Serpent Earrings | 1 | 9 | – | 1 |
+| 996 | Belt of Strength | 2 | 11 | – | 2 |
+| 584 | kidney belt | 1 | 11 | – | 2 |
+| 638 | Serpent Armour | 6 | 12 | – | 10 |
+| 666 | magic armor | 5 | 12 | – | 15 |
+| 573 | plate armour | 4 | 12 | – | 100 |
+| 419 | breast plate | 4 | 12 | – | 20 |
+| 571 | chain armour | 3 | 12 | – | 70 |
+| 836 | antique armor | 2 | 12 | – | 100 |
+| 570 | scale armour | 2 | 12 | – | 60 |
+| 569 | leather armour | 1 | 12 | – | 20 |
+| 587 | boots | 1 | 13 | – | 5 |
+| 686 | magic leggings | 4 | 14 | – | 5 |
+| 576 | plate leggings | 3 | 14 | – | 30 |
+| 575 | chain leggings | 2 | 14 | – | 30 |
+| 574 | leather leggings | 1 | 14 | – | 8 |
+| 677 | stockings | 1 | 14 | – | 1 |
+
+**Monsters:**
+
+| Shape | Monster | Str | Dex | Int | Cbt | Align | Arm | Natural dmg / range | Cat | Immune / safe | Vulnerable | Moves, other | Equip |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 945 | (unnamed 945) | 30 | 30 | 20 | 30 | neutral | 15 | 15 / 4 | 3 | safe: sleep,poison,death | – | walk, no blood | 31 |
+| 491 | acid slug | 15 | 6 | 1 | 12 | chaotic | 3 | 5 / 3 | 1 | safe: sleep,poison | fire | walk, mute, no blood | – |
+| 492 | alligator | 16 | 9 | 2 | 13 | evil | 4 | 12 / 3 | 3 | safe: poison | – | swim, walk, mute | – |
+| 906 | Anti-Dupre | 23 | 12 | 20 | 10 | evil | 12 | 8 / 3 | 4 | safe: charm,death | – | walk, sees invisible | – |
+| 317 | Anti-Shamino | 15 | 15 | 15 | 15 | evil | 9 | 10 / 3 | 3 | – | – | walk, sees invisible | – |
+| 981 | Aram Dol | 15 | 25 | 30 | 15 | evil | 12 | 12 / 3 | 3 | dmg: fire; safe: sleep,charm,curse,paralysis,poison,death | – | walk, sees invisible, mute, no blood | 9 |
+| 734 | automaton | 20 | 20 | 8 | 20 | neutral | 15 | 8 / 3 | 3 | safe: sleep,charm,curse,paralysis,poison | – | walk, sees invisible, no blood | – |
+| 658 | automaton | 15 | 15 | 15 | 15 | neutral | 9 | 7 / 3 | 3 | safe: sleep,charm,curse,paralysis,poison | – | walk, sees invisible | – |
+| 747 | automaton | 20 | 20 | 8 | 20 | neutral | 15 | 8 / 3 | 3 | safe: sleep,charm,curse,paralysis,poison | – | walk, sees invisible, no blood | – |
+| 798 | baby ice dragon | 15 | 15 | 2 | 15 | evil | 7 | 4 / 3 | 3 | safe: sleep,charm,curse,death | fire | walk, sees invisible, mute | – |
+| 493 | bat | 2 | 18 | 3 | 10 | chaotic | 1 | 3 / 3 | 3 | – | normal | fly, no body, mute | – |
+| 318 | Batlin | 15 | 15 | 15 | 15 | evil | 0 | weapon / 3 | 3 | – | – | walk | – |
+| 302 | bear | 18 | 16 | 2 | 12 | chaotic | 10 | 6 / 5 | 2 | – | lightning | walk, mute | – |
+| 449 | bear | 23 | 9 | 3 | 15 | evil | 8 | 6 / 3 | 4 | – | fire | walk, mute | – |
+| 716 | bird | 3 | 12 | 2 | 5 | neutral | 0 | 2 / 3 | 1 | – | – | fly, no body, mute | – |
+| 329 | boar | 9 | 9 | 2 | 5 | evil | 4 | 5 / 3 | 2 | – | – | walk, mute | 23 |
+| 299 | Cantra | 15 | 15 | 5 | 5 | neutral | 5 | 4 / 3 | 3 | – | – | walk | – |
+| 855 | captain | 10 | 7 | 9 | 15 | chaotic | 7 | 7 / 3 | 4 | – | – | walk | – |
+| 495 | cat | 3 | 10 | 2 | 5 | neutral | 1 | 1 / 3 | 2 | – | – | walk, mute | – |
+| 957 | catman | 17 | 30 | 8 | 20 | neutral | 5 | 10 / 3 | 3 | – | – | walk | – |
+| 498 | chicken | 3 | 4 | 1 | 3 | neutral | 0 | 2 / 3 | 1 | – | – | walk, mute | 15 |
+| 472 | child | 6 | 6 | 6 | 3 | neutral | 3 | 2 / 3 | 3 | – | – | walk | – |
+| 499 | corpser | 13 | 2 | 2 | 10 | evil | 4 | 4 / 4 | 3 | safe: sleep | fire | walk, no body, mute | – |
+| 818 | counselor | 15 | 15 | 15 | 15 | evil | 3 | 1 / 3 | 3 | – | – | walk | – |
+| 500 | cow | 16 | 3 | 1 | 2 | neutral | 2 | 1 / 3 | 1 | – | – | walk, mute | 16 |
+| 501 | cyclops | 25 | 10 | 4 | 15 | chaotic | 6 | 7 / 5 | 3 | – | fire,lightning | walk, mute | 4 |
+| 665 | dark female monk | 15 | 12 | 21 | 7 | neutral | 6 | 9 / 3 | 4 | safe: poison,death,all powers | – | walk | – |
+| 502 | deer | 9 | 20 | 1 | 5 | neutral | 2 | 3 / 3 | 1 | – | – | walk, mute | 16 |
+| 496 | dog | 8 | 12 | 5 | 10 | neutral | 6 | 1 / 3 | 2 | safe: death | – | walk, mute | – |
+| 978 | dragon | 30 | 20 | 30 | 30 | neutral | 15 | 15 / 6 | 3 | dmg: lightning; safe: sleep,charm,poison,death | – | walk, sees invisible | – |
+| 521 | dream creature | 5 | 9 | 3 | 3 | chaotic | 2 | 3 / 3 | 5 | dmg: magic,lightning; safe: sleep | – | fly, no body, sees invisible, mute | – |
+| 488 | Dupre | 15 | 15 | 15 | 15 | evil | 15 | weapon / 3 | 3 | – | – | walk | – |
+| 381 | Fawn guard | 15 | 8 | 6 | 9 | neutral | 9 | 5 / 3 | 3 | – | lightning | walk | – |
+| 647 | female pikeman | 10 | 15 | 15 | 12 | neutral | 8 | 6 / 3 | 4 | – | magic | walk | 8 |
+| 805 | fighter | 15 | 8 | 15 | 15 | evil | 7 | 5 / 3 | 4 | – | – | walk | – |
+| 816 | fighter | 18 | 21 | 15 | 15 | neutral | 8 | 5 / 3 | 2 | – | fire | walk | – |
+| 462 | fighter | 15 | 15 | 15 | 18 | evil | 1 | 8 / 3 | 3 | safe: sleep | – | walk | – |
+| 565 | fighter | 20 | 15 | 15 | 12 | evil | 12 | 6 / 3 | 5 | – | – | walk | – |
+| 861 | Fire Elemental | 8 | 17 | 3 | 15 | evil | 5 | 7 / 3 | 3 | dmg: fire,lightning | – | swim, walk, mute, no blood | – |
+| 509 | fish | 2 | 13 | 1 | 3 | neutral | 1 | weapon / 3 | 1 | – | – | swim, mute, no blood | – |
+| 510 | fox | 7 | 12 | 2 | 6 | neutral | 3 | 2 / 3 | 2 | – | – | walk, mute | – |
+| 832 | frost serpent | 20 | 7 | 7 | 15 | evil | 15 | 7 / 5 | 2 | – | fire | swim, no body, mute, no blood | 18 |
+| 480 | gargoyle | 15 | 15 | 15 | 9 | evil | 9 | 4 / 3 | 3 | – | – | walk | – |
+| 511 | gazer | 7 | 20 | 13 | 8 | evil | 3 | weapon / 3 | 3 | safe: sleep | – | walk, gazer, mute, no blood | 19 |
+| 337 | ghost | 11 | 14 | 13 | 11 | evil | 3 | weapon / 3 | 5 | dmg: normal; safe: sleep,charm,curse,paralysis,poison,death | magic | ethereal, no body, sees invisible, mute, no blood | – |
+| 853 | ghost | 6 | 7 | 6 | 8 | evil | 5 | 5 / 3 | 3 | dmg: fire; safe: sleep,poison,death | – | fly, ethereal, no body, sees invisible, no blood | – |
+| 312 | ghoul | 12 | 6 | 4 | 6 | evil | 9 | 5 / 3 | 5 | safe: curse | – | walk, mute, no blood | – |
+| 744 | goblin | 8 | 8 | 4 | 6 | evil | 6 | 5 / 3 | 3 | – | – | walk | – |
+| 691 | goblin | 19 | 12 | 6 | 6 | evil | 5 | 4 / 3 | 3 | – | magic | walk, mute | 21 |
+| 478 | goblin | 18 | 8 | 6 | 7 | evil | 6 | 6 / 3 | 2 | dmg: lightning | – | walk | 21 |
+| 725 | goblin | 15 | 15 | 8 | 4 | neutral | 6 | 6 / 3 | 3 | – | lightning | walk | – |
+| 354 | Goblin King | 15 | 10 | 15 | 15 | evil | 10 | 6 / 3 | 4 | safe: charm | – | walk | – |
+| 214 | gwani | 15 | 15 | 15 | 15 | evil | 6 | 5 / 3 | 3 | safe: paralysis,poison | fire | walk, mute | – |
+| 862 | gwani | 10 | 10 | 18 | 9 | neutral | 6 | 5 / 3 | 1 | – | fire | walk | – |
+| 867 | gwani child | 6 | 6 | 3 | 3 | good | 3 | 1 / 3 | 4 | – | – | walk | – |
+| 669 | Gwenno | 15 | 15 | 15 | 10 | good | 8 | 6 / 3 | 3 | – | – | walk | – |
+| 457 | gypsy | 9 | 15 | 15 | 7 | evil | 5 | 5 / 3 | 3 | dmg: lightning | – | walk | – |
+| 532 | harpie | 15 | 15 | 7 | 15 | evil | 1 | 4 / 3 | 2 | safe: paralysis | – | fly | 6 |
+| 514 | headless | 16 | 12 | 3 | 9 | evil | 3 | 2 / 3 | 5 | – | fire | walk, mute | 4 |
+| 946 | healer | 8 | 12 | 28 | 11 | neutral | 0 | weapon / 3 | 3 | – | – | walk | 29 |
+| 874 | hound | 15 | 15 | 15 | 8 | evil | 10 | 6 / 3 | 3 | – | – | walk, sees invisible, mute | – |
+| 703 | ice corpser | 10 | 8 | 1 | 9 | evil | 8 | 7 / 3 | 2 | – | fire | walk, no body, mute | – |
+| 877 | ice dragon | 22 | 14 | 16 | 12 | evil | 12 | 8 / 7 | 4 | safe: sleep,charm,curse,paralysis,death | fire | walk, sees invisible, mute | – |
+| 372 | ice troll | 23 | 8 | 2 | 15 | evil | 12 | 5 / 5 | 3 | – | fire | walk, mute | 7 |
+| 763 | ice worm | 9 | 6 | 1 | 4 | evil | 4 | 4 / 1 | 4 | dmg: lightning | – | walk, mute | – |
+| 517 | insects | 2 | 16 | 2 | 2 | neutral | 0 | weapon / 3 | 3 | safe: sleep | – | fly, no body, mute, no blood | – |
+| 465 | Iolo | 15 | 15 | 15 | 15 | good | 0 | 3 / 3 | 3 | – | – | walk | – |
+| 247 | jester | 6 | 23 | 14 | 7 | evil | 4 | 5 / 3 | 4 | – | lightning | walk | – |
+| 754 | leopard | 10 | 15 | 3 | 6 | evil | 6 | 5 / 3 | 4 | safe: charm | fire | walk, mute | – |
+| 793 | Lord British | 15 | 15 | 15 | 15 | chaotic | 15 | 9 / 5 | 3 | safe: sleep,charm,curse,paralysis,poison,death | – | walk | – |
+| 880 | Mad Iolo | 15 | 15 | 15 | 15 | evil | 15 | 9 / 4 | 3 | safe: charm,curse | – | walk | – |
+| 975 | madman | 30 | 28 | 20 | 15 | neutral | 15 | 4 / 3 | 3 | – | – | walk | 27 |
+| 809 | mage | 9 | 7 | 15 | 15 | evil | 8 | 5 / 3 | 3 | dmg: magic | – | walk | – |
+| 814 | mage | 10 | 10 | 10 | 15 | evil | 8 | 7 / 3 | 5 | – | lightning | walk | – |
+| 226 | mage | 15 | 15 | 15 | 15 | evil | 8 | 2 / 3 | 3 | safe: sleep | – | walk | – |
+| 888 | mage | 8 | 10 | 18 | 15 | chaotic | 7 | 4 / 3 | 4 | safe: charm | – | walk | – |
+| 401 | mage | 15 | 12 | 20 | 9 | evil | 8 | weapon / 3 | 3 | – | – | walk | – |
+| 916 | mageling | 6 | 6 | 6 | 6 | evil | 0 | 2 / 3 | 3 | – | normal | walk | – |
+| 363 | magic gremlin | 6 | 14 | 3 | 10 | evil | 7 | 6 / 3 | 2 | dmg: magic | – | walk, sees invisible, mute | 5 |
+| 968 | magical ice creature | 17 | 4 | 3 | 15 | evil | 13 | 7 / 3 | 2 | – | – | walk, mute, no blood | – |
+| 304 | man | 15 | 15 | 6 | 5 | evil | 5 | 5 / 3 | 3 | – | – | walk | – |
+| 817 | man | 9 | 12 | 12 | 7 | chaotic | 12 | 7 / 3 | 4 | dmg: fire | – | walk | – |
+| 830 | man | 6 | 6 | 6 | 7 | evil | 7 | 4 / 3 | 3 | – | – | walk | – |
+| 229 | man | 8 | 7 | 15 | 9 | evil | 6 | 4 / 3 | 1 | safe: paralysis | – | walk | – |
+| 947 | man | 24 | 16 | 10 | 20 | neutral | 0 | weapon / 3 | 3 | – | – | walk | 30 |
+| 979 | manspider | 25 | 30 | 15 | 15 | evil | 10 | 8 / 4 | 3 | dmg: lightning; safe: poison | fire | walk, sees invisible, mute | 26 |
+| 661 | mongbat | 11 | 13 | 2 | 12 | chaotic | 2 | 3 / 3 | 5 | safe: sleep | magic | fly, no body, mute | – |
+| 179 | monk | 12 | 12 | 15 | 9 | evil | 10 | 4 / 3 | 5 | – | lightning | walk | – |
+| 250 | monk | 7 | 7 | 17 | 9 | chaotic | 5 | 7 / 3 | 4 | – | lightning | walk, sees invisible | – |
+| 815 | monster | 15 | 15 | 6 | 15 | evil | 15 | 5 / 3 | 3 | – | – | walk | – |
+| 373 | mummy | 15 | 6 | 5 | 12 | evil | 8 | 5 / 3 | 5 | safe: death | fire | walk, mute, no blood | – |
+| 846 | naga | 15 | 15 | 6 | 7 | evil | 9 | 4 / 3 | 1 | safe: poison | – | swim, walk, mute | 25 |
+| 885 | nightmare | 17 | 9 | 1 | 7 | evil | 8 | 6 / 5 | 3 | safe: curse,paralysis,poison | – | walk, mute | – |
+| 451 | noble | 7 | 15 | 15 | 7 | evil | 7 | 5 / 3 | 3 | – | – | walk | – |
+| 581 | old man | 9 | 9 | 9 | 6 | neutral | 7 | 3 / 6 | 3 | safe: paralysis | fire | walk | – |
+| 464 | paladin | 15 | 10 | 6 | 15 | neutral | 6 | 5 / 3 | 3 | – | – | walk | – |
+| 772 | parrot | 4 | 4 | 1 | 3 | good | 2 | 1 / 2 | 1 | – | – | fly, mute | – |
+| 319 | peasant | 15 | 15 | 15 | 15 | evil | 7 | 6 / 3 | 3 | – | – | walk | – |
+| 298 | penguin | 6 | 6 | 2 | 6 | neutral | 6 | 4 / 3 | 1 | – | – | walk, sees invisible, mute | – |
+| 702 | phoenix | 15 | 15 | 2 | 15 | chaotic | 15 | 7 / 2 | 2 | dmg: fire | – | swim, walk, sees invisible, mute, no blood | – |
+| 228 | pikeman | 18 | 19 | 10 | 15 | neutral | 12 | 6 / 3 | 4 | – | magic,lightning | walk | 8 |
+| 458 | pirate | 15 | 10 | 15 | 10 | evil | 12 | 7 / 3 | 3 | – | – | walk | – |
+| 560 | priestess | 15 | 15 | 15 | 11 | evil | 8 | 3 / 3 | 3 | – | – | walk | – |
+| 811 | rabbit | 2 | 12 | 2 | 4 | neutral | 1 | 1 / 3 | 1 | – | – | walk, mute | 15 |
+| 461 | ranger | 6 | 7 | 9 | 6 | evil | 0 | weapon / 3 | 3 | – | – | walk | – |
+| 259 | ranger | 9 | 8 | 12 | 11 | neutral | 7 | 5 / 3 | 3 | safe: curse | normal | walk | 22 |
+| 523 | rat | 4 | 10 | 1 | 3 | chaotic | 1 | 2 / 2 | 2 | dmg: 6; safe: poison | – | walk, mute | – |
+| 382 | ratman | 7 | 7 | 1 | 5 | evil | 5 | 6 / 3 | 3 | safe: paralysis | magic,lightning | walk, mute | – |
+| 524 | reaper | 18 | 15 | 1 | 15 | evil | 3 | 6 / 3 | 5 | safe: sleep | fire | mute | – |
+| 706 | scorpion | 12 | 12 | 1 | 14 | evil | 1 | weapon / 3 | 2 | safe: poison | – | walk, mute | – |
+| 305 | serpent statue | 5 | 5 | 1 | 5 | evil | 5 | 5 / 2 | 4 | – | – | swim, walk, mute, no blood | – |
+| 487 | Shamino | 15 | 15 | 15 | 15 | good | 6 | 7 / 3 | 3 | – | – | walk | – |
+| 970 | sheep | 1 | 3 | 1 | 1 | neutral | 0 | 1 / 3 | 1 | – | – | walk, mute | 15 |
+| 454 | shopkeeper | 7 | 7 | 8 | 6 | evil | 6 | 3 / 3 | 3 | – | – | walk | – |
+| 455 | shopkeeper | 7 | 7 | 8 | 9 | evil | 2 | 3 / 3 | 3 | – | – | walk | – |
+| 460 | skeletal dragon | 30 | 12 | 3 | 15 | evil | 15 | 12 / 6 | 4 | dmg: lightning; safe: sleep,death | – | walk, mute, no blood | 20 |
+| 528 | skeleton | 14 | 13 | 3 | 10 | evil | 2 | 2 / 3 | 5 | dmg: fire; safe: sleep,charm,curse,paralysis,poison,death | magic | walk, mute, no blood | – |
+| 660 | skinless woman | 6 | 8 | 5 | 4 | evil | 3 | 3 / 3 | 4 | – | fire,lightning | walk | – |
+| 529 | slime | 7 | 2 | 2 | 10 | chaotic | 2 | weapon / 3 | 5 | safe: sleep,charm,curse,poison | fire | swim, walk, no body, splits, mute, no blood | – |
+| 288 | slime attack | 15 | 15 | 15 | 15 | evil | 0 | weapon / 3 | 3 | – | – | walk | – |
+| 530 | snake | 6 | 14 | 2 | 6 | neutral | 2 | 2 / 3 | 3 | dmg: lightning | – | walk, mute | – |
+| 865 | spider | 9 | 11 | 2 | 10 | evil | 3 | 3 / 2 | 2 | dmg: lightning | – | walk, mute | – |
+| 753 | stone harpy | 23 | 21 | 12 | 17 | evil | 10 | 15 / 3 | 5 | dmg: fire,magic; safe: sleep,charm,paralysis,poison,death,all powers | – | fly, mute, no blood | 6 |
+| 468 | stranger | 8 | 8 | 9 | 10 | neutral | 6 | 5 / 3 | 3 | – | – | walk | – |
+| 550 | suit of armour | 12 | 4 | 3 | 6 | evil | 14 | 6 / 3 | 4 | dmg: fire,lightning | – | walk, mute, no blood | – |
+| 915 | tentacle | 15 | 15 | 7 | 15 | evil | 7 | 6 / 6 | 2 | safe: poison | – | swim, mute | – |
+| 536 | tentacles | 20 | 15 | 2 | 15 | evil | 3 | 5 / 8 | 4 | dmg: lightning | – | swim, no body, mute, no blood | – |
+| 447 | timberwolf | 12 | 15 | 3 | 8 | chaotic | 4 | 5 / 3 | 4 | dmg: lightning | – | walk, mute | – |
+| 265 | townsman | 8 | 8 | 15 | 9 | neutral | 5 | 5 / 3 | 3 | – | – | walk | – |
+| 917 | Trapper | 18 | 8 | 6 | 6 | evil | 5 | 4 / 3 | 3 | – | – | walk | – |
+| 533 | troll | 16 | 10 | 1 | 13 | evil | 5 | 6 / 3 | 3 | – | magic | walk, mute | 7 |
+| 446 | ugly old woman | 15 | 15 | 15 | 15 | evil | 8 | 4 / 3 | 3 | – | – | walk | – |
+| 494 | undead | 9 | 8 | 3 | 6 | evil | 2 | 5 / 4 | 3 | safe: poison,death | fire | walk, sees invisible, mute, no blood | – |
+| 375 | unicorn | 15 | 19 | 2 | 5 | good | 4 | 5 / 6 | 3 | safe: death | – | walk, mute | – |
+| 588 | vampire | 15 | 15 | 15 | 15 | evil | 10 | 7 / 3 | 5 | safe: curse,death | – | walk, sees invisible | – |
+| 742 | wench | 6 | 8 | 15 | 7 | good | 4 | 3 / 3 | 3 | – | – | walk | – |
+| 334 | wildman | 10 | 7 | 1 | 5 | evil | 12 | 5 / 4 | 2 | – | magic,lightning | walk, mute | – |
+| 882 | winged viper | 5 | 9 | 3 | 6 | evil | 5 | 4 / 5 | 3 | – | – | fly, mute | – |
+| 883 | wingless Gargoyle | 22 | 15 | 6 | 15 | chaotic | 3 | 6 / 4 | 3 | dmg: fire | – | walk, mute | – |
+| 537 | wolf | 13 | 15 | 5 | 10 | evil | 2 | 3 / 3 | 2 | – | fire | walk, mute | – |
+| 652 | woman | 6 | 6 | 3 | 5 | chaotic | 4 | 5 / 3 | 1 | – | – | walk | – |
+| 1015 | woman | 12 | 15 | 25 | 13 | neutral | 0 | weapon / 3 | 3 | – | – | walk | 28 |
+| 469 | woman | 6 | 12 | 6 | 8 | good | 5 | 1 / 3 | 3 | safe: all powers | – | walk | – |
+| 230 | woman | 7 | 15 | 9 | 9 | neutral | 9 | 5 / 3 | 4 | safe: charm | – | walk | – |
+| 766 | woman | 7 | 7 | 7 | 7 | neutral | 4 | 4 / 3 | 3 | safe: paralysis | – | walk | – |
+| 392 | Xenka | 15 | 15 | 15 | 15 | evil | 15 | 5 / 3 | 3 | – | – | walk | – |
+
+**EQUIP.DAT lists:**
+
+| List | Contents |
+|---|---|
+| 1 | dragon breath 100%; gem 50% ×4; gem 50% ×4 |
+| 2 | crossbow 35%; two-handed sword 50%; sword 100%; chain armour 75%; chain coif 50%; chain leggings 50%; gold bar 5%; gold bar 5%; gold bar 5%; gold bar 5% |
+| 3 | decorative sword 50%; gold nugget 50% ×3; decorative sword 50%; decorative sword 25% |
+| 4 | wooden shield 50%; club 70%; gold nugget 25%; gold nugget 50% |
+| 5 | reagent 50%; reagent 100%; food item 50% |
+| 6 | gold coin 50% ×10; gold nugget 10% |
+| 7 | whip 75%; hammer 50%; boots 50%; gloves 50%; leather leggings 50%; gem 50% ×4; gold coin 50% ×10 |
+| 8 | monetari 50% ×23; shield of Monitor 100%; halberd 100%; food item 50% ×2; chain coif 100%; chain leggings 50%; chain armour 20%; sword 50% |
+| 9 | (unnamed 397) 100% ×2; (unnamed 676) 100% ×99; (unnamed 731) 100% ×99; (unnamed 398) 100% ×99; gold coin 25% ×25; (unnamed 731) 75% ×3; (unnamed 731) 75% ×3 |
+| 10 | (unnamed 676) 75% ×7; (unnamed 398) 50% ×99; (unnamed 397) 50% ×2; (unnamed 731) 90% ×3; (unnamed 731) 50%; curse 50%; fire bolt 75% ×4; paralyze 100%; gold coin 80% ×75; gold nugget 40% ×2 |
+| 11 | plate armour 50%; chain armour 50%; plate leggings 50%; chain leggings 50%; chain coif 100%; crossbow 40%; curved heater 50%; sword 90%; two-handed sword 50%; gold coin 50% ×36 |
+| 12 | chain armour 90%; chain coif 90%; chain leggings 90%; blowgun 10%; gold coin 90% ×36; boomerang 25%; crossbow 50%; bolt 50% ×12; sword 50%; sword 90% |
+| 13 | leather armour 100%; boots 100%; gloves 100%; helm 100%; leather leggings 100%; gold coin 100% ×40; gold nugget 25% ×2; sword 100%; poison dagger 20%; dagger 100% ×10 |
+| 14 | (unnamed 676) 50% ×12; (unnamed 398) 50% ×15; (unnamed 397) 50%; (unnamed 731) 50% ×10; dragon breath 100% |
+| 15 | food item 100% |
+| 16 | food item 100% ×5 |
+| 17 | food item 100% |
+| 18 | dragon breath 100% ×10 |
+| 19 | paralyze 100% ×6; (unnamed 676) 100% ×6 |
+| 20 | (unnamed 731) 100% ×12 |
+| 21 | helm 100%; leather armour 50%; boots 50%; food item 50% ×4; spear 90% ×6; boomerang 50%; blowgun 25% |
+| 22 | bow 50%; arrow 50% ×15; whistle 10%; light source 50% |
+| 23 | food item 100% ×2 |
+| 24 | blowgun 50%; bow 50%; arrow 50% ×6 |
+| 25 | bow 100%; arrow 100% ×12; blowgun 50%; food item 50% ×2; gold coin 50% ×10 |
+| 26 | magic arrow 100% ×50; bow 100% |
+| 27 | (unnamed 676) 100% ×50; (unnamed 398) 100% ×10; fire bolt 100% ×20; leather armour 100%; boots 100%; leather leggings 100%; serpent sword 100%; swordstrike 100% ×5; poison 100% ×10 |
+| 28 | (unnamed 397) 100% ×20; (unnamed 397) 100% ×10; lightning 100% ×10; lightning 100% ×30; gem 100% ×12; gold coin 100% ×85; poison dagger 100% |
+| 29 | dagger 100%; gold coin 100% ×90; jewelry 50% ×2; bandage 100% ×12 |
+| 30 | chain armour 100%; chain leggings 100%; chain coif 100%; boots 100%; serpent sword 100%; brass shield 100% |
+| 31 | plate armour 100%; serpent sword 100%; magic leggings 100% |
+| 32 | dragon breath 100% ×80 |
+| 33 | curse 100% ×10; energy mist 25% ×3; (unnamed 731) 80% ×10; (unnamed 676) 75% ×5; lightning 50% ×10; paralyze 50% ×10; food item 50% ×2; gem 50% ×8 |
+
+**Eggs** [data: SI STATIC/INITGAME.DAT]: 2800 eggs: 1144 usecode, 981 monster, 322 teleport, 122
+music, 90 weather, 84 path, 19 sound, 6 missile, 4 button, 28 kind 0. Criteria: 876 chunk load, 44 +
+1661 Avatar near, 97 drop, 120 button, and one each of criteria 3 (a one-shot sound egg at
+(685, 1507)) and 5 (a step-on monster egg at (2115, 975)). **Only one weather egg sets sparkle**, at
+(2964, 1463), for 2 minutes; snow (type 1) eggs number 15.
+
 ---
 
 ## 17. Open questions / unverified
 
-### 17.1 Not answerable from the decompilation
+### 17.1 Still unresolved after reading the data
 
-1. **Data tables**: WEAPONS.DAT, AMMO.DAT, ARMOR.DAT, MONSTERS.DAT, READY.DAT and WGTVOL values —
-   every weapon's damage, range, type and powers; armour protection and immunities; monster stats,
-   categories and immunities; the ready type (slot) of each item; weights and bulks. The record
-   layouts are given (4.7, 4.13); the values are not.
-2. Starting attributes and inventory of the Avatar and companions (INITGAME.DAT).
-3. Where sparkle-weather, endgame, cheater-verdict and moongate eggs are placed (map data); so "walk
-   through the Gate = loss" and "the prisms disarm the cheater eggs" are inferences.
-4. Which Death Bolt routine the missile runs (WEAPONS.DAT usecode field).
-5. Names of BG slots 5, 9, 10 and SI slots 2, 3, 6, 9 (ready types are data).
-6. Food frames 3, 7, 22, 23, 25, 28–30 have no name in any shop list.
-7. Real-time speed of the Black Gate: hardware-dependent (no limiter).
+The game data closed most of the earlier gaps: the weapon, ammunition, armour, monster, READY, EQUIP and
+weight tables (4.15, 6.1, 6.2, 16.16), the starting party (2.1, 16.2), the sparkle, endgame,
+cheater and moongate egg placements (5.6, 7.2, 13.4, 13.6), which Death Bolt routine runs (5.3), the
+unnamed slots (6.2, 16.6) and the food frame names (6.5). What remains:
+
+1. **What the haunted north-east complex is** (x 2759–2911, y 219–385, ten sparkle eggs) and what lies
+   at the fixed north-west Orb destination (2918, 2411): the coordinates and eggs are known, the place
+   names are not stated by code or data [data].
+2. **How a player reaches the cheater teleporter** in Trinsic at (1065, 2315, z 3): the egg is known,
+   the terrain around it (U7MAP/U7CHUNKS/U7IFIX were not decoded) is not [data].
+3. The names of damage types 4 and 5 ("ether", "sonic") and of the unnamed monster spell items 397,
+   398, 676 and 731 (TEXT.FLX has no name for them).
+4. Real-time speed of the Black Gate: hardware-dependent (no limiter).
+5. The meaning of the unused bytes in the records (MONSTERS.DAT byte 7, ARMOR.DAT byte 3, which is 1 for
+   the antique armour and kite shield only).
 
 ### 17.2 Not fully traced
 
@@ -2368,13 +3230,11 @@ Alt-9 keyring dump. The cheat keys change (F, W, F4 gone; Alt-6, Alt-7, Alt-P an
    findings map's citations and only spot-checked.
 3. Whether water counts as "solid" for cart terrain and carpet landing.
 4. Continuous missiles (Death Vortex, Energy Mist) step by step (`missile.c`).
-5. Whether the Avatar's record carries the in-party flag (affects `EnemyList_i` if ever cast by a
-   non-party NPC).
-6. Serpent Isle: the effect of `UC_IsReadied` returning two values; the `RevertSchedule` file layout;
+5. Serpent Isle: the effect of `UC_IsReadied` returning two values; the `RevertSchedule` file layout;
    SI bodies (`bodies.c`); whether list-field training gains apply on a loss; what Flash and Deter look
    like in play; the in-game names of unsold SI spells (Chill, Summon Shade, Cold Strike, Create Ice,
    Firesnake, Invisible All, Summon, Time Stop).
-7. Shop towns for Denby, Zella, Dell, Coop, Jordan, Mandy, Fred, Forbrak, Carlyn, Richter and Menion
+6. Shop towns for Denby, Zella, Dell, Coop, Jordan, Mandy, Fred, Forbrak, Carlyn, Richter and Menion
    (the usecode does not say).
 
 ### 17.3 Where the findings file disagrees with the decompilation
@@ -2396,3 +3256,29 @@ Alt-9 keyring dump. The cheat keys change (F, W, F4 gone; Alt-6, Alt-7, Alt-P an
 
 Everything else taken from the findings file (combat formulas, attack-mode odds, status rates,
 crime, eggs, light, the clock, the RNG seed, barges) matched the decompilation where it was checked.
+
+### 17.4 Claims the game data changed
+
+Reading the data corrected these statements of the decompilation-only draft:
+
+1. **Fire Blast does not explode**; its fire bolt has no explodes flag (5.3, 4.8). Lightning,
+   Explosion, Swordstrike, Delayed Blast, Death Vortex and Energy Mist do.
+2. **The losing ending is unreachable**: no egg calls `EndgameEgg_i` (13.4). The earlier text
+   inferred it was triggered by stepping through the Gate.
+3. **The cheater egg is not at the Black Gate** but in a sealed room reached from a teleporter in
+   Trinsic; the "quality-50 eggs" are the prism pedestal eggs themselves (13.4, 13.5).
+4. **Death Bolt**: the player's spell runs `DeathBoltSpell_i` (Int comparison); the inverted
+   `DeathBoltHit_i` belongs to the liches' and mages' death-bolt item (5.3).
+5. **Food frame 5 is a pie** (sold as "cake"), frame 31 is the "silverleaf meal"; frames 3, 7, 22, 23,
+   25, 28–30 are fruitcake, sausage, leeks, ribs, butter, green cheese, potatoes and fish and chips
+   (6.5).
+6. **Flags do not all start false**: FLAGINIT sets BG flag 741 and SI flags 207, 335 and 618
+   (`$GWENNO_IS_DEAD` starts true) (13.1, 16.15).
+7. **Starting food is 18**, set by the new game's first save, though the NPC records hold 0 (2.1).
+8. **SI reagent frames 14–15** are named phosphor and ruddy rock in the data (16.5).
+9. **Serpent Isle status missiles deal damage**, so they resist with R = 16 rather than the caster's
+   Int (16.16).
+
+The decomp-derived trainer fees, prices and experience grants were cross-checked as far as data
+allows: they come from usecode, and the decompiled usecode hashes to the shipped `USECODE` of both
+installs (introduction), so no value there needed changing.
