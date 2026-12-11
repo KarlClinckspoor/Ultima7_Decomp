@@ -5,7 +5,8 @@ laid out, how it starts, how its main loop and timer run, how it uses memory bey
 the world is stored and drawn, how it reads input, plays music and speech, loads and saves files,
 runs usecode scripts and moves NPCs. A later part says what the *Serpent Isle* engine (1993)
 changes, another part how the launcher, menu, intro and endgame programs hand control to each
-other, and a last part how the ports in this repository descend from the decompilation. The rules
+other, a part how the ports in this repository descend from the decompilation, and a part how
+the engine differs from Martian Dreams', the last game before it (section 19). The rules
 of the game itself (combat formulas, spells, schedules as gameplay, crime, the clock as the player
 sees it) are in [MECHANICS.md](MECHANICS.md) and are linked rather than repeated.
 
@@ -101,7 +102,7 @@ for bindings the gate cannot resolve". Almost every row is a whole segment. Segm
 from 0 to 348 with gaps. Some gaps are empty placeholder segments that an assembly header names
 (for example `BG:U7/common/depthbuf.asm` says the next module sits in "its own empty segment
 85"), and segment 27 is one segment shared by about 25 small assembly modules. The README does
-not say what fills the remaining gaps (segments 192 to 205 among them); see section 19.
+not say what fills the remaining gaps (segments 192 to 205 among them); see section 20.
 
 The README also refers to tooling (`agents/tools/land.py`, `agents/tools/verify_corpus.py`, a
 "layout registry" and a `staging/` folder) that is not in this repository.
@@ -578,7 +579,7 @@ A function runs for an event; `inter.h` names seven: bark (0), action (double-cl
 `BG:U7/inter/ucintrin.c` holds `EngineCalls[]`, 151 function pointers from 0x00 (`UC_Random`) to
 0x96 (`UC_AOrAn`). They are spread over `uccomm1.c` to `uccomm14.c`. `UC_CallIntrinsic` checks
 `num > ENGINE_CALL_COUNT`, which lets `num` equal 151 through, one past the table; the
-decompiler's comment points this out (section 19).
+decompiler's comment points this out (section 20).
 
 ### 11.4 How events reach usecode
 
@@ -747,7 +748,7 @@ Files only in Serpent Isle include:
 `SI:si/inter/inter.h` sets `ENGINE_CALL_COUNT` to 197, but `SI:si/inter/ucintrin.c` has 198
 entries (0x00 to 0xC5), the last being `UC_SetInfravision`. With the same `num > ENGINE_CALL_COUNT`
 check (`SI:si/inter/inter.c:UC_CallIntrinsic`), call 0xC5 (197) passes only because of the
-off-by-one **(inferred)**; see section 19.
+off-by-one **(inferred)**; see section 20.
 
 ---
 
@@ -806,11 +807,86 @@ none of it was built or tested here.
 The top README describes the lineage as: decompiled DOS source, then a portable port that keeps
 the logic and merges the separate programs into one, then a modern port based on the Serpent Isle
 engine with Black Gate support restored. The READMEs do not fully agree on the current state
-(section 19).
+(section 20).
 
 ---
 
-## 19. Open questions and contradictions
+## 19. Changes since Martian Dreams
+
+*Martian Dreams* (1991; "MD" below) is the game Origin released before Ultima VII. It runs on the
+Ultima VI engine, by way of *The Savage Empire*: nearly every MD module header names its Ultima VI
+and Savage Empire ancestor (MD ENGINE section 17). So this compares Ultima VII with that engine
+family; where Ultima VI ("U6") differs from MD on a point, the row says so. The rules a player
+notices are compared in [MECHANICS.md section 17](MECHANICS.md). Nothing in this repository
+compared the two engines before.
+
+**Citations.** `MD: SRC/main.c:main` is a function of the Martian Dreams decompilation (the
+`u6md-decompiled` repository) and "MD ENGINE section n" a section of its `docs/ENGINE.md`;
+`U6: ...` is the Ultima VI decompilation (`u6-decompiled`). Section numbers and `BG:` citations
+are this document's. "(from MD ENGINE)" marks a point taken from that document and not checked in
+MD's code here.
+
+### 19.1 Side by side
+
+| Subject | Martian Dreams (U6 engine) | Ultima VII: The Black Gate |
+| --- | --- | --- |
+| Language and tools | C, Turbo C++ 1.00 (1.01 for some library files), MASM 3.0, TLINK 3.0; medium model, pascal calls (MD ENGINE section 1; MD `SRC/DECOMP.md`) | C++ (classes such as `Camera`, `GameFiles`, `Speech`) under Borland C++ 2.0, Turbo Assembler 2.51, TLINK 4.0; medium model (1.1, `BG:U7/BUILD.md`) |
+| Programs | two, `MARTIAN.EXE` (title, introduction, character creation, endgame) and `GAME.EXE`, which start each other with `execl` (MD: `SRC_M/main.c:main`, `SRC/cutscene.c:GameEnd`) | a 690-byte launcher, `ULTIMA7.COM`, runs `MAINMENU.EXE`, `INTRO.EXE`, `U7.EXE` and `ENDGAME.EXE` one at a time and picks the next from each exit code (2, `BG:ultima7/ULTIMA7.ASM`) |
+| Size | `GAME.EXE` 341,712 bytes, 77 modules (from MD ENGINE section 1; MD `SRC/modules.txt`) | `U7.EXE` 689,248 bytes, 334 modules: about twice the size (1.1, `BG:U7/BUILD.md`, `BG:U7/main/U7.LNK`) |
+| Overlays | 17 overlaid modules under Borland's VROOMM from `OVERLAY.LIB`, buffer size left to the library: the dream, cut scenes, machinery, rest, talk and Use actions (MD ENGINE section 14); U6 had no overlays (from MD ENGINE section 18) | 143 overlaid modules under Origin's own copy of Borland's manager (`BG:U7/runtime/overlay.asm`), with a fixed 100 KB buffer (`_ovrbuffer` in `BG:U7/main/init.c`): combat, every schedule, save and load, most gumps (5.1) |
+| Memory | a conventional heap and an optional EMS heap behind `MEM_alloc`; EMS holds the songs, and the graphics driver gets what is left (MD: `SRC/LIB/MEMORY.C:MEM_alloc`; MD ENGINE section 14) | refuses to run with an EMS driver; takes one large XMS block, the "Voodoo" block, reached with 32-bit offsets in flat real mode, which the menu sets up (section 2, inferred there); shapes, chunks, the frame buffer and loaded usecode live there (5.2, 5.3, `BG:U7/main/xmm/xmminit.c:OpenExtendedMemory`) |
+| Data files | Origin `.lzc` libraries, entries stored or LZW-compressed, and plain files (`map`, `chunks`) in the game folder (MD: `SRC/LIB/LZCTYPE.C:LZC_loadType`; MD ENGINE section 9) | Flex archives read into XMS (`BG:U7/common/flex.c`), split between `STATIC` (shipped data) and `GAMEDAT` (the live game) (10.1, `BG:U7/main/u7manage.c:SetDataDirectories`) |
+| The ground | 8 x 8-tile chunks; a 1024 x 1024 surface in superchunks of 16 x 16 chunks, of which a 2 x 2 window is loaded, plus five 256 x 256 levels loaded whole (MD: `SRC/map.c:MAP_LoadChunkIndexes`; MD ENGINE section 5) | 16 x 16-tile chunks of two-byte cells; a 12 x 12 grid of 256-tile regions, four loaded at a time; one map, height carried by the items (6.1, `BG:U7/common/maps.c`, `BG:U7/common/loadreg.c:LoadRegionMap`) |
+| The window around the party | the 40 x 40 tiles around the party, built from a cache of 16 chunks (MD: `SRC/map.c:MAP_BuildArea`) | 80 x 80 cells for drawing and 96 x 96 for collision, with a cache of 128 chunks in XMS (6.4, 5.3, `BG:U7/common/chunk.c`) |
+| Objects | parallel arrays indexed by object number (status, position, shape, amount, link), objects 0x000-0xBFF; one area file `objblkXY` per map area (MD ENGINE section 4, MD: `SRC/object.c:OBJ_WriteBlockFile`) | 8-byte records in one linked item buffer, an object being its offset; fixed objects in `U7IFIXnn` and movable ones in `U7IREGnn`, both per region, with nested containers (6.2, `BG:U7/include/itemrec.h`, `BG:U7/common/itemovr1.c:WriteItemTree`) |
+| Drawing | a graphics driver loaded from `system.lzc` draws tiles for VGA, EGA or Tandy into an 11 x 11 map window (MD: `SRC/gfx.c:InitGraphicsDriver`, `SRC/gameloop.c:DrawMapWindow`) | the engine draws everything itself, with assembly blitters into an off-screen buffer in XMS, in VGA mode 13h; items sorted back to front with a depth buffer, roofs hidden by an occlusion mask, translucent and colour-translated shapes (7.1, 7.2, `BG:U7/main/camera.c`, `BG:U7/common/sortitem.c`) |
+| Light and sight | a flood fill from the party and the lights decides which squares are seen and lit; others are drawn black (MD: `SRC/visible.c:VIS_FloodFill`) | whole palettes swapped by time of day and light sources; no per-square sight (7.3, `BG:U7/main/palette/worldpal.c:ScreenPalette::update`; MECHANICS.md 1.7) |
+| Input | BIOS keyboard; the mouse polled through int 33h inside loops, with no handler (MD ENGINE section 7) | keyboard and mouse merged into one event stream with double-clicks; a mouse driver callback (8, `BG:U7/zevent/u7event.c`, `BG:U7/zevent/mouseint.asm`) |
+| Timing | turn based: the clock moves when every actor has spent its points; the 60 Hz timer serves the music (MD: `SRC/npctrack.c:RunNPCTurns`; MD ENGINE section 3) | real time: one clock tick per pass of the main loop, with no limiter; the timer still runs at 60 Hz, for delays and fades (4.1, 4.2, `BG:U7/zevent/systimer.c`) |
+| Sound | Origin's MIDI player `music.c` and `strax.drv`, timbres in `md.tim`, 16 songs in EMS, effects as notes on borrowed channels (MD: `SRC/sound.c:MUS_LoadSongs`; MD ENGINE section 8) | the same kind of player (`BG:U7/sound/drv/midiplay.c`) and driver file (`U7STRAX.DRV`, timbres in `U7VOICE.FLX`); new: digitised speech on the Sound Blaster from `u7speech.spc` (9, `BG:U7/sound/voice.c`) |
+| Saved game | one folder, `savegame\`: `objlist` (the arrays and a 64h-byte state block) and the `objblkXY` area files; Ctrl-S writes it (MD: `SRC/console.c:GAME_Save`; MD ENGINE section 9) | the live game is the `GAMEDAT` folder, one file per subsystem (`DataNode`), packed into a slot archive `GAME%02d.U7` stamped version 300 (10.3, `BG:U7/main/savegame.c`, `BG:U7/main/dirpack.c`) |
+| Scripting | only conversations are scripts: a bytecode interpreter over `talk.lzc`, 16 talk flags per NPC; item use, combat and the machinery are C keyed by object type (MD: `SRC/talkdr.c:TalkDriver`, `SRC/use.c:BestAction`; MD ENGINE sections 10, 12) | the usecode machine runs conversations, item use, spells, shops and the plot: 52 opcodes, 151 engine calls, a function per NPC and per item type, seven event kinds (11, `BG:U7/inter/inter.c:UC_Interpret`, `BG:U7/inter/ucintrin.c`) |
+| A.I. and schedules | a mode byte per NPC dispatched in one function; schedules switch on the hour from entries with an hour and a weekday; paths searched inside the 40 x 40 area, 8 at a time (MD: `SRC/npctrack.c:NPC_TakeTurn`, `UpdateSchedules`; MD ENGINE section 11) | 53 activities with one handler each, mostly one file each; eight 3-hour periods from `SCHEDULE.DAT`, applied every 15 game minutes; a route planner (12, `BG:U7/main/actitem.c`, `BG:U7/main/appts.c:UpdateNpcSchedules`, `BG:U7/main/npcpath.c`) |
+| Eggs | an invisible egg object hatches creatures when its area is built (MD: `SRC/egg.c:EGG_hatchArea`) | kept, with more kinds: music, sound, speech, usecode, missile, teleport, weather, button (6.3, `BG:U7/main/trigger.c:Egg_activate`) |
+| Random numbers | multiplier 10003h, high word returned, seeded from the clock at every start (MD: `SRC/OSILIB/RAND.ASM:RandNext`, `SRC/main.c:main`); U6 used the same generator (from MD ENGINE section 18) | the same multiplier (65539 = 10003h) plus 1, starting seed 0BAD0BADh, saved with the game, never seeded from the clock (14, `BG:U7/common/random.asm:_NextRandom`, `BG:U7/common/randseed.c`) |
+| Copy protection | none in the sources (MD ENGINE section 16) | none in the engine, but two quizzes in usecode (MECHANICS.md 9.5, 13.2), and the engine's "Oink" flag that changes every NPC and text (15, 11.4, `BG:U7/inter/usehook.c:RunUsable`) |
+| Cheats | debug keys open when talk flag `TalkFlags[1] & 0x40` is set (MD ENGINE section 3) | a password on the command line (15, `BG:U7/main/preload.c:ParseCommandLine`) |
+
+### 19.2 What carried over
+
+The program was rewritten. Its source names no earlier game (a search of `decompiled/Black Gate/U7/`
+for Ultima VI, Savage Empire and Martian Dreams finds nothing), and its language, memory model,
+world format, object records, drawing, save format and scripting all differ from the table's left
+column. Two pieces of code, however, match closely, and so look carried over and amended
+**(inferred)**:
+
+- **The random number generator.** `_NextRandom` runs the same instructions as MD's `RandNext`
+  (seed x 3 plus the low word shifted up 16, the high word returned) and adds `inc cx` / `adc ax, 0`
+  for the + 1; `_RandomFromRange` is MD's `OSI_rand` instruction for instruction (swap reversed
+  bounds, divide by the range, add the low bound) (`BG:U7/common/random.asm`; MD:
+  `SRC/OSILIB/RAND.ASM`). Section 14 above did not say this.
+- **The MIDI player.** `BG:U7/sound/drv/midiplay.c` has the routines of MD's `music.c` in the same
+  order under new names: MD's `ChanInsert`, `ChanTake`, `ChanFree`, `ChanFind`, `PlaySound`,
+  `MidiVarLen`, `IsChunk`, `ChunkLength`, `MidiMetaEvent`, `TrackAddDelta`, `NextTrack`,
+  `PlayMidiEvents`, `RewindTracks`, `FadeOutMusic` and `LoadSoundDriver` are U7's
+  `LinkMidiChannel`, `ClaimMidiChannel`, `FreeMidiChannel`, `AllocateMidiChannel`, `StartMidiSfx`,
+  `ReadVarLength`, `MatchChunkId`, `GetChunkLength`, `HandleMetaEvent`, `AddTrackDelta`,
+  `NextDueTrack`, `PlayDueEvents`, `RewindSong`, `FadeOutSong` and `LoadSoundDriver`. Both play a
+  Standard MIDI song from the timer interrupt with up to 32 tracks, both treat event 0FEh as
+  Origin's own loop event, and both look for an `MThd` chunk when a song starts (MD:
+  `SRC/music.c:StartSong`; `midiplay.c:OpenSong`). Section 9.1 calls the reader "XMIDI-style",
+  but the code it cites reads Standard MIDI chunks.
+
+Ideas rather than code also carried over: an egg is an invisible object that hatches by a
+percentage when its area loads; schedules are read from a `SCHEDULE` file and move NPCs by
+path finding; a 60 Hz timer drives the music (MD ENGINE sections 13, 11, 8; sections 6.3, 12 and 9
+here). What is new has no ancestor in the MD engine: the
+XMS and flat-mode memory scheme, the item buffer, the self-drawn sorted view, digitised speech and
+usecode as the home of nearly all game rules.
+
+---
+
+## 20. Open questions and contradictions
 
 Each item is something the repository states two ways, or does not state.
 
