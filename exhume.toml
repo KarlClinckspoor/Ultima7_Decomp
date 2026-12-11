@@ -9,8 +9,9 @@ ban = ["VGA", "SHP", "FLX", "DAT", "XMI", "VOC", "TIM", "PAL", "TBL"]
 # Game files without an extension, and anything exported from the game's data (regular
 # expressions on the path, case-insensitive). The map, chunks, usecode and fixed objects.
 forbid = ['(^|/)(U7MAP|U7CHUNKS|USECODE|U7IFIX[0-9A-F]{2})$']
-# Paths exempt from the binary checks.
-allow = []
+# Paths exempt from the binary checks: libmatoya's copy of Khronos's open-source shader
+# validator, which the owner decided to allow (2026-12-11).
+allow = ['^ultima7-portable/third_party/libmatoya/deps/bin/glslangValidator\.exe$']
 # Third-party code under its own licence and rules: not checked at all. Only the vendored
 # libraries' Markdown is skipped, so that their binaries are still checked.
 skip = ['^ultima7-portable/third_party/.*\.md$']
