@@ -21,3 +21,5 @@ Some features in this version:
 This is still from the original decompiled source and doesn't change the game mechanics significantly. Mostly this fork is just trying to improve quality of life for modern hardware. This is also not intended to be an engine for modding and replacing games. For that, use the amazing [Exult engine](https://github.com/exult). This is just a slightly more modern way to play the original two games. If you want one as close to the original as possible however, use the portable releases individually.
 
 The `ultima7-usecode` folder is tools for decompiling and building and working with U7 usecode. They haven't really been tested on anything but a mac.
+
+Documentation: [docs/MECHANICS.md](docs/MECHANICS.md) describes the game rules as the code implements them, and [docs/ENGINE.md](docs/ENGINE.md) describes how the engine works as software.
