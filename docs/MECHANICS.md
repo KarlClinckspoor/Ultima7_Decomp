@@ -28,7 +28,7 @@ decompilation at `C:\Users\karl9\Downloads\Claude\Ultima7_Decomp\decompiled\`:
 Not from the manual, wikis or memory of the game: where those disagree, this is what the program does.
 A secondary source, `u7-vs-exult-detailed-findings.md` (a comparison of the original engine with
 Exult), was used as a map of where things live; everything taken from it was checked against the
-decompilation, and the places where it is wrong are listed in 17.3.
+decompilation, and the places where it is wrong are listed in 18.3.
 
 **Conventions**
 
@@ -75,7 +75,8 @@ Contents: [1 Overview](#1-overview--core-game-loop) · [2 Creation & attributes]
 [11 Survival](#11-survival-food-hp-healing-status-death--resurrection) · [12 RNG](#12-random-number-generation) ·
 [13 Quest & endgame](#13-quest-structure--endgame) · [14 Commands](#14-commands) ·
 [15 Bugs & quirks](#15-notable-bugs-quirks--dead-code) · [16 Serpent Isle](#16-serpent-isle-what-changes) ·
-[17 Open questions](#17-open-questions--unverified)
+[17 Changes since Martian Dreams](#17-changes-since-martian-dreams) ·
+[18 Open questions](#18-open-questions--unverified)
 
 ---
 
@@ -1495,7 +1496,7 @@ the belt container, else in the belt slot, else on the ground (`equip.c:UnequipI
 some shops), gold ≥ price × units, the goods given to the party (frame 0 for "any frame"), and gold
 taken **only after** the goods fit; otherwise "cannot carry" or "not enough gold". Goods sold this
 way get the engine's *temporary* flag (`BG:U7/main/bogus.c:GiveItemsToParty`); what that does to
-carried goods was not traced (17.1). **No shop checks the Fellowship medallion: there is no
+carried goods was not traced (18.1). **No shop checks the Fellowship medallion: there is no
 Fellowship discount.** The only haggling is Wis-Sur's (below).
 
 **Weapons** (gold):
@@ -3264,9 +3265,200 @@ SI sends dead and removed NPCs "to lunch" at a random tile in x 130–173, y 35�
 
 ---
 
-## 17. Open questions / unverified
+## 17. Changes since Martian Dreams
 
-### 17.1 Still unresolved after reading the data
+*Martian Dreams* (Origin, 1991; "MD" below) is the game Origin released before Ultima VII. It runs
+on the Ultima VI engine, by way of *The Savage Empire*, while Ultima VII is a new engine
+([ENGINE.md section 19](ENGINE.md)). So most of what changes here is a change from that whole
+engine family; where Ultima VI ("U6") had a rule that MD dropped and Ultima VII brings back, the
+line says so. This document already makes a few one-line comparisons with Ultima VI (the calendar
+1.3, light 1.7, levels 3.5, move points 4.2, typed keywords 9.1, karma 9.6, sleep 11.3); they stay
+where they are, and this section adds the comparison with MD.
+
+**Citations.** `MD: SRC/combat.c:MaxHP` is a function of the Martian Dreams decompilation (the
+`u6md-decompiled` repository); "MD MECHANICS *Combat*" is a section of its `docs/MECHANICS.md`, and
+MD ENGINE likewise. `U6: SRC/spell.c:...` is the Ultima VI decompilation (`u6-decompiled`). Section
+numbers and `BG:` citations are this document's. **(inferred)** is used as elsewhere; "(from MD
+MECHANICS)" marks a point taken from that document and not checked in MD's code here.
+
+### 17.1 At a glance
+
+- **Real time replaces turns.** MD waits for a command, then lets every other actor spend its
+  movement points, one game minute per round (MD: `SRC/gameloop.c:GameLoop`,
+  `SRC/npctrack.c:RunNPCTurns`); Ultima VII has no turns and ticks the clock every pass of one loop
+  (1.2, `BG:U7/main/main.c:RunGameStep`).
+- **Magic is back.** MD has none; only the dead command name "CAST" is left (MD:
+  `SRC/gameloop.c` `CommandNames`). Ultima VII has 72 spells in a spellbook, with reagents and mana
+  (5.1).
+- **Britannia instead of Mars, with vehicles again.** MD's party cannot steer anything (MD MECHANICS
+  *How the rules differ*, "Vehicles"); Ultima VII has moongates, ships, a flying carpet and carts
+  (7.2, 7.3).
+- **The mouse instead of command letters.** MD's Attack, Talk, Look, Get, Drop, Move and Use icons
+  and keys (MD MECHANICS *The command bar and the keys*) give way to click, double-click and drag
+  and drop (14).
+- **Conversations are clicked, not typed** (9.1; MD: `SRC/talkdr.c:TALK_MatchKeywords`).
+- **Hunger is new and death is free.** MD has no hunger and costs a quarter of the experience on
+  defeat (MD: `SRC/map.c:ResurrectParty`); Ultima VII starves an unfed party and wakes the Avatar
+  at Paws with nothing lost (6.5, 11.6).
+
+### 17.2 World and travel
+
+- **Changed: the map.** MD is a 1024 x 1024 surface plus five separate underground levels
+  (MD: `SRC/map.c:MAP_LoadChunkIndexes`; MD MECHANICS *Levels (MapZ)*); Ultima VII is one 3072 x
+  3072 map with heights 0..15, dungeons included (7.1, 8.1). Both maps wrap at the edges (MD:
+  `SRC/map.c:WrapDelta`; 7.1).
+- **New (back from U6): moongates.** The Orb of the Moons and nine permanent gates (7.2,
+  `BG:usecode/OrbOfTheMoons.use`). U6 opened its gates by the moons and moonstones (U6 MECHANICS
+  *The moons and moongates*); a search of MD's `SRC/` finds no moongate code.
+- **New (back from U6): steered vehicles.** Ships, the carpet and carts move 4 tiles a step
+  (7.3, `BG:U7/main/mainctrl.c:SteerVehicle`). MD has no `Board` command (from MD MECHANICS *How the
+  rules differ*); its only moving craft are canal barges that drift on their own while the pumps run
+  (MD: `SRC/barge.c:BargeMoveAll`).
+- **Removed: riding.** U6 had horses to ride; in Ultima VII horses only pull carts (7.5), and MD
+  had none.
+
+### 17.3 Character creation and stats
+
+- **Changed: creation.** Freud's four questions in MD set Str, Dex and Int and start the
+  Avatar at level 4 with 600 experience (MD: `SRC_M/main.c:CreateCharacter`); Ultima VII asks only a
+  name and a sex, and the stats come from the data (2.1, `BG:mainmenu/mainmenu.c:RunMainMenu`).
+- **New: Combat and Magic attributes.** Beside Str, Dex and Int each NPC has Combat (to-hit and
+  defence) and MaxMagic (2.2); MD has only the three (MD MECHANICS *Character attributes*).
+- **Changed: hit points.** MD's maximum is 2 x Str + 24 x level for the party (MD:
+  `SRC/combat.c:MaxHP`); Ultima VII's is Strength alone (2.2, 11.1).
+- **Kept, extended: the level table.** Both double from 100 experience (MD:
+  `SRC/rest.c:REST_LevelUp`; 3.1), but MD stops at level 8 and experience 9999 (MD:
+  `SRC/combat.c:AddXP`), Ultima VII at level 15 and 999999.
+- **Changed: what a level gives.** MD raises one of Str, Dex or Int in the obelisk dream while
+  resting (MD: `SRC/rest.c:REST_LevelUp`); Ultima VII gives 3 training points, spent with paid
+  trainers (3.1, 3.4).
+- **Removed: talents.** MD's three berry talents (MD: `SRC/gamestat.c` `Talents`) have no
+  counterpart in the NPC record (2.2).
+- **Changed: party size.** 5 in MD (MD: `SRC/talk.c:JoinParty`), 8 in Ultima VII, where a ninth
+  join crashes the game (10.1, `BG:U7/main/party.c:AddToParty`).
+
+### 17.4 Combat
+
+- **Changed: real-time combat.** MD's player aims each blow with the Attack command, and an
+  attack costs 10 of the DEX movement points a round gives (MD MECHANICS *Turn cost*). In Ultima VII
+  everyone earns Dex points every tick (cap 56) and spends 24 an attack, the party's blows chosen by
+  their attack modes (4.2, 4.9, `BG:U7/main/combat/combstat.c:Combat::addMovePoints`).
+- **Kept, changed: the 1..30 roll.** MD hits when 1d30 >= (defender's Dex + 30 - attacker's Dex) /
+  2 (MD: `SRC/combat.c:__AttackTest`); Ultima VII rolls 1..30 on Combat against Combat, with
+  automatic ends (4.3, `BG:U7/main/combat/damage.c:RollToWin`).
+- **Changed: damage.** MD deals 1d(weapon) less 1d(armour) with no strength bonus (MD:
+  `SRC/combat.c:__DoHit`); Ultima VII adds 1..Str/3 and subtracts 1..the armour of everything
+  worn but the belt (4.4, `BG:U7/main/combat/damage.c:DealDamage`).
+- **New: knock-outs.** MD's actors die at 0 hit points (MD MECHANICS *Death and bodies*); in Ultima
+  VII 0 is unconscious and death comes below -Str/3 (4.5).
+- **Changed: experience.** MD pays every kill by a class formula (MD: `SRC/combat.c:COMBAT_Kill`);
+  Ultima VII pays only for a knock-out or a kill in one blow, halved (4.13).
+- **Changed: modes.** MD's members cycle through command (the player aims every blow), range, flee
+  and attack (MD MECHANICS *The party's combat modes*); Ultima VII has ten attack modes, and only the
+  Avatar's Manual mode leaves the blows to the player's double-clicks (4.1, 4.9).
+- **Kept: no automatic end.** Combat mode stays on until toggled off in both (MD MECHANICS
+  *Entering and leaving combat mode*; 4.1).
+
+### 17.5 Magic
+
+- **New (back from U6): spells.** 72 spells, cast only by the Avatar (5.2). MD has no spellbook
+  and no magic points (MD MECHANICS *How the rules differ*, "Magic").
+- **Kept from U6: the casting gate.** Level and mana must both reach the circle, and the cost is the
+  circle, exactly as U6 (U6: `SRC/spell.c:SPELL_CastFromBook`; 5.2,
+  `BG:U7/main/cast.c:CanCastSpell`). U6's companions could also cast; Ultima VII's cannot (5.2).
+
+### 17.6 Items and economy
+
+- **New: bulk.** Containers have a capacity besides weight (6.1, `BG:U7/main/bogus.c:CanHoldBulk`);
+  MD limits a pack to 16 objects (MD MECHANICS *Carrying capacity and weight*).
+- **Kept: carrying capacity.** 2 x Str stones in both (MD: `SRC/objcmd.c:CmdGet`; 6.1,
+  `BG:U7/main/bogus.c:CanCarryWeight`); MD's separate limit of Str stones readied (MD MECHANICS
+  *Carrying capacity and weight*) is not in 6.1.
+- **Changed: slots.** MD has nine slot kinds, reusing U6's ring slots for gloves and trousers (MD
+  MECHANICS *Ready, Unready and the equipment slots*); Ultima VII has twelve, with rings back (6.2).
+- **Changed: money.** MD carries dollars and rubles (MD MECHANICS *Carrying capacity and weight*);
+  Ultima VII pays only in gold coins, with nuggets, bars and gems to exchange (6.3).
+- **Changed: where item rules live.** MD's Use is two C tables by object type (MD:
+  `SRC/use.c:BestAction`); Ultima VII runs each type's usecode on a double-click (`BG:U7/main/use.c:Use`).
+
+### 17.7 NPCs and conversation
+
+- **Changed: talking.** MD prints "You say:" and matches typed words against keywords (MD:
+  `SRC/talkdr.c:TALK_MatchKeywords`); Ultima VII offers a list of keywords to click
+  (9.1, `BG:U7/inter/keywords.c:AnswerList`).
+- **Changed: schedules.** MD changes an NPC's activity on the hour, by hour and weekday (MD:
+  `SRC/npctrack.c:UpdateSchedules`); Ultima VII uses eight 3-hour periods, checked every 15 game
+  minutes (9.3).
+- **New: crime and guards.** Witnessed theft, hounding and guards (9.6); MD's only rule of the kind
+  is a neutral turning on its attacker (MD MECHANICS *Provoking neutrals*).
+- **Removed, as in MD: karma.** U6's karma is gone from both (9.6; MD: `SRC/gamestat.c` header).
+
+### 17.8 Dungeons
+
+- **Changed: what a dungeon is.** MD's underground levels are separate maps, dark by ambient light
+  0 (MD MECHANICS *Levels (MapZ)*); Ultima VII's dungeons are roofed parts of the same map, shown
+  with the night palette (8.1, `BG:U7/main/collide.c:IsUnderMountain`).
+- **Changed: hazards.** MD's hazards are map objects and its powered machinery (MD MECHANICS
+  *Hazards*, *Power*); Ultima VII's are trap eggs, fields, swamps and damage eggs (8.2). Levers that
+  open walls are in both (MD MECHANICS *Levers*; 8.3).
+- **Kept, extended: eggs.** Both hatch creatures with a percentage chance as an area loads (MD:
+  `SRC/egg.c`; 6.3 of ENGINE.md), but Ultima VII's eggs also play music, fire missiles, teleport,
+  set weather or run usecode (13.6).
+
+### 17.9 Time, light and food
+
+- **Changed: the calendar.** MD has 12 months of 28 days, 336 days (MD:
+  `SRC/gameloop.c:PassTime`); Ultima VII has 13 months of 28 days, 364 days (1.3,
+  `BG:U7/main/gtimer.c:GameTimer::getDate`).
+- **Changed: light.** MD floods sight from the party and its lights, hiding unseen squares (MD:
+  `SRC/visible.c:VIS_FloodFill`); Ultima VII only swaps the palette (1.7).
+- **New: weather.** Rain, snow, fog and "sparkle" that stops magic (1.8, `BG:U7/main/weather.c`);
+  MD's clock routine has no weather among its work (MD ENGINE section 3, "The clock").
+- **New: hunger.** Food 0..31 drops an hour; a hungry member stops healing and a famished one takes
+  damage (6.5, 11.2, `BG:U7/main/itable.c:UpdateNPCStatus`). MD has no hunger (from MD MECHANICS
+  *What happens in each `PassTime` call*).
+- **Changed: healing and rest.** MD heals no hit points with time, only by resting over 4 hours,
+  started by using a tent (MD: `SRC/rest.c:REST_Command`, `SRC/useact1.c:UseBed`); Ultima VII
+  regenerates every hour and sleeps in any bed (11.2, 11.4, `BG:usecode/PutTheAvatarToBed_i.use`).
+- **Removed: Martian survival.** Air and oxium, the night cold, radium burns and drunkenness (MD:
+  `SRC/gameloop.c:PassTime`) have no counterpart; Ultima VII has no drunkenness (6.5).
+
+### 17.10 Quest and ending
+
+- **Changed: defeat.** MD's party wakes a week later at the capsule or the mine with a quarter of
+  its experience lost (MD: `SRC/map.c:ResurrectParty`); Ultima VII wakes the Avatar at the Paws
+  shelter with nothing lost (11.6, `BG:usecode/ReviveAtShelter_i.use`).
+- **Kept: an early death ends the game.** MD ends if the party falls before the capsule door is
+  open (MD: `SRC/sound.c:PartyUnconscious`); Ultima VII restarts from the intro before the Trinsic
+  gate opens (11.6).
+- **Changed: the end.** MD ends when the ruby slippers' Grand Finale is accepted (MD:
+  `SRC/cutscene.c:GameEnd`); Ultima VII ends with Rudyom's wand on the Black Gate, and stepping
+  into the Gate loses (13.4).
+- **New: copy protection in play.** The map quiz in Trinsic and the Fellowship quiz, failed into
+  Oink mode (13.2, 9.5); MD's sources have no copy protection check (MD ENGINE section 16).
+- **Changed: story state.** MD keeps the plot in 16 talk flags per NPC (MD MECHANICS *How quest
+  state is kept*); Ultima VII uses global usecode flags (13.1).
+
+### 17.11 Interface and commands
+
+- **Changed: the view.** MD shows an 11 x 11 tile window beside a portrait and status panel (MD:
+  `SRC/gameloop.c:DrawMapWindow`); Ultima VII fills the screen with the world and opens windows
+  (gumps) over it (ENGINE.md section 7).
+- **Changed: commands.** Look is a left click, Use, Talk and opening a container a double-click,
+  Get, Drop and Move a drag (14, `BG:U7/main/gamegump.c`).
+- **Removed: solo mode.** MD's number keys pick one member to play alone (MD MECHANICS *The command
+  bar and the keys*); in Ultima VII they walk three steps (14).
+- **Removed: view rotation.** MD turns the direction keys with the view (MD ENGINE section 7); a
+  search of this repository's engine finds no such rotation **(inferred)**.
+- **Changed: saving.** MD has one saved game, written by Ctrl-S and reloaded by Ctrl-R (MD MECHANICS
+  *The command bar and the keys*); Ultima VII has a save and load window with several slots (S, 14;
+  ENGINE.md section 10.3).
+
+---
+
+## 18. Open questions / unverified
+
+### 18.1 Still unresolved after reading the data
 
 The game data closed most of the earlier gaps: the weapon, ammunition, armour, monster, READY, EQUIP and
 weight tables (4.15, 6.1, 6.2, 16.16), the starting party (2.1, 16.2), the sparkle, endgame,
@@ -3286,7 +3478,7 @@ engine's climbing rules allow (13.4); damage types 4 and 5 keep the Exult names,
 player; the Black Gate clock's hardware-dependent speed is confirmed (1.3); the losing ending is the
 Black Gate's own step-on egg (13.4).
 
-### 17.2 Not fully traced
+### 18.2 Not fully traced
 
 1. What the engine's "temporary" flag does to goods bought in shops, room keys and mint coins once
    carried (only chunk-unload deletion of temporary *map* items was traced).
@@ -3301,7 +3493,7 @@ Black Gate's own step-on egg (13.4).
 6. Shop towns for Denby, Zella, Dell, Coop, Jordan, Mandy, Fred, Forbrak, Carlyn, Richter and Menion
    (the usecode does not say).
 
-### 17.3 Where the findings file disagrees with the decompilation
+### 18.3 Where the findings file disagrees with the decompilation
 
 1. **Armageddon** — the findings say NPC records 1 to 355; the loop is `i <= NPC_COUNT`, 1 to 356
    (`BG:U7/inter/uccomm2.c:UC_Armageddon`).
@@ -3321,7 +3513,7 @@ Black Gate's own step-on egg (13.4).
 Everything else taken from the findings file (combat formulas, attack-mode odds, status rates,
 crime, eggs, light, the clock, the RNG seed, barges) matched the decompilation where it was checked.
 
-### 17.4 Claims the game data changed
+### 18.4 Claims the game data changed
 
 Reading the data corrected these statements of the decompilation-only draft:
 
