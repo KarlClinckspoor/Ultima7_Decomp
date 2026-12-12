@@ -1,0 +1,23 @@
+# Settings for tools/repocheck.py (Exhume's repocheck with additions). Exhume's own
+# tools/repocheck.py reads ban and allow from here too.
+[repocheck]
+# Ultima VII's game data (Black Gate and Serpent Isle), besides the executables, objects and
+# libraries repocheck always bans: shapes and pictures (VGA, SHP), archives (FLX), data and
+# music (DAT, XMI, VOC, TIM), palettes and tables (PAL, TBL). Saved games and dialogue exports
+# are allowed: the owner decided they are fine to publish (2026-12-11).
+ban = ["VGA", "SHP", "FLX", "DAT", "XMI", "VOC", "TIM", "PAL", "TBL"]
+# Game files without an extension, and anything exported from the game's data (regular
+# expressions on the path, case-insensitive). The map, chunks, usecode and fixed objects.
+forbid = ['(^|/)(U7MAP|U7CHUNKS|USECODE|U7IFIX[0-9A-F]{2})$']
+# Paths exempt from the binary checks: libmatoya's copy of Khronos's open-source shader
+# validator, which the owner decided to allow (2026-12-11).
+allow = ['^ultima7-portable/third_party/libmatoya/deps/bin/glslangValidator\.exe$']
+# Third-party code under its own licence and rules: not checked at all. Only the vendored
+# libraries' Markdown is skipped, so that their binaries are still checked.
+skip = ['^ultima7-portable/third_party/.*\.md$']
+# Copyright notices of software the repository must never hold (regular expressions, written so
+# that they do not match themselves): Borland C++ and Turbo C++, and Microsoft's MASM and LINK.
+notices = ['Borland[ ]International', 'Microsoft[ ]Corporation', 'Microsoft[ ][(]R[)]']
+
+# Files that must never be committed under any name, by SHA-256 (none recorded yet).
+[repocheck.hashes]
